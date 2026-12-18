@@ -1,3 +1,11 @@
+# TABAN
+
+## Frontend preview
+
+The static frontend is in [`public/frontend`](public/frontend) and uses HTML, CSS, JavaScript, and Bootstrap RTL. With Laravel running locally, open [`/frontend/taban-home/index.html`](http://127.0.0.1:8000/frontend/taban-home/index.html) to preview it.
+
+**Home is a work in progress.** The current Home page is incomplete and is included for review.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

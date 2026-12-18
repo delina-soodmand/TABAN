@@ -1,0 +1,751 @@
+
+/* --------------------------------------------------------------------------
+   1. Large screens (≥ 1392px)
+   -------------------------------------------------------------------------- */
+@media (min-width: 1392px) {
+  .contact-section {
+    position: relative;
+    left: -24px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. ≤ 1199.98px
+   -------------------------------------------------------------------------- */
+@media (max-width: 1199.98px) {
+  /* shared */
+  .location-row {
+    flex-wrap: wrap;
+  }
+
+  /* about page */
+  .benefits-card,
+  .results-card {
+    padding: 28px;
+  }
+  .benefit {
+    padding: 12px;
+  }
+
+  /* team page */
+  .about-copy {
+    padding: 40px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. ≤ 991.98px
+   -------------------------------------------------------------------------- */
+@media (max-width: 991.98px) {
+  :root {
+    --gutter: 24px;
+  }
+
+  /* shared */
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
+  .reception-card {
+    min-height: 0;
+  }
+
+  /* about page */
+  .clinic-section h2 {
+    font-size: 36px;
+    line-height: 1.5;
+  }
+  .why-grid {
+    grid-template-columns: 1fr;
+  }
+  .results-card {
+    min-height: 340px;
+  }
+  .benefit {
+    min-height: 180px;
+  }
+
+  /* team page */
+  .team-grid > .team-column {
+    width: 50%;
+  }
+  .about-visual img {
+    position: static;
+    height: auto;
+    aspect-ratio: 696 / 568;
+  }
+  .about-panel {
+    min-height: 0;
+  }
+
+  /* home page */
+  .hero-panel {
+    min-height: 560px;
+  }
+  .hero-content {
+    padding: var(--space-7) var(--space-5) 0;
+  }
+  .hero-content h1 {
+    font-size: 48px;
+  }
+  .hero-copy {
+    font-size: 20px;
+  }
+  .services-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .services-more {
+    grid-template-columns: 1fr 1fr;
+  }
+  .journey-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Tablet range: 768–991.98
+   -------------------------------------------------------------------------- */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  :root {
+    --gutter: 24px;
+  }
+
+  /* blog page */
+  .blog-grid > .blog-column {
+    width: 50%;
+  }
+  .blog-card {
+    min-height: 0;
+  }
+
+  /* article page */
+  .article-help {
+    gap: 24px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Mobile: ≤ 767.98px
+   -------------------------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  :root {
+    --gutter: 16px;
+  }
+
+  /* ----- 5.1 Shared header / mobile nav ----- */
+  .site-header {
+    padding: 0;
+  }
+  .header-inner {
+    width: 100%;
+    height: 72px;
+    padding-inline: 16px;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+  }
+  .brand-mark {
+    width: 42px;
+    height: 44px;
+  }
+  .brand-name {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: #53192f;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .brand-name small {
+    color: #353535;
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .icon-button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .mobile-menu-button {
+    justify-items: start;
+  }
+  .mobile-contact {
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .main-navigation {
+    display: none;
+    position: absolute;
+    inset: 100% 16px auto;
+    padding: 17px;
+  }
+  .main-navigation::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 10px 24px #2226221c;
+  }
+  .main-navigation.is-open,
+  .primary-links {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .primary-links > [data-header-item] {
+    padding: 10px 12px;
+  }
+  .header-glass.is-menu-item {
+    border-radius: 14px;
+  }
+  .desktop-appointment {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  /* ----- 5.2 Home: Hero / Trust / Services / Journey ----- */
+  .hero-section {
+    padding-block: 0;
+  }
+  .hero-panel {
+    min-height: 480px;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    margin-inline: 0;
+  }
+  .hero-panel::after {
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0.8) 58.65%
+    );
+  }
+  .hero-content {
+    width: 100%;
+    padding: var(--space-5) var(--space-4) var(--space-8);
+    justify-items: stretch;
+    gap: var(--space-4);
+  }
+  .hero-content h1 {
+    font-size: 28px;
+    color: var(--soft);
+  }
+  .hero-copy {
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .hero-eyebrow {
+    display: none;
+  }
+  .hero-cta {
+    width: 240px;
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .hero-note {
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .hero-reassurance {
+    position: static;
+    width: auto;
+    margin: 0 var(--space-4) var(--space-4);
+    background: rgba(255, 255, 255, 0.64);
+  }
+
+  .trust-ribbon {
+    padding-block: var(--space-5);
+  }
+  .trust-ribbon-inner {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+    justify-content: flex-start;
+  }
+  .trust-item {
+    font-size: 13px;
+  }
+  .trust-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .services-section {
+    padding-block: var(--space-5) var(--space-8);
+  }
+  .services-section h2 {
+    font-size: 28px;
+  }
+  .services-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+  .services-more {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+  .services-more li {
+    min-height: 56px;
+  }
+
+  .journey-section {
+    padding-block: var(--space-8);
+  }
+  .journey-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+  .journey-heading h2 {
+    font-size: 28px;
+    line-height: 42px;
+  }
+  .journey-step {
+    gap: var(--space-3);
+  }
+  .journey-number {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+  .journey-steps::before {
+    inset-inline-start: 17px;
+  }
+  .journey-copy h3 {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .journey-copy p {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  /* ----- 5.3 Shared footer ----- */
+  .site-footer {
+    padding-block: 36px;
+  }
+  .footer-main {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .footer-brand {
+    font-size: 36px;
+    line-height: 51px;
+  }
+  .footer-main nav {
+    line-height: 28px;
+    row-gap: 0;
+  }
+  .footer-main nav > * + *::before {
+    margin-inline: 17px;
+  }
+  .footer-main p.footer-tagline {
+    display: none;
+  }
+  .footer-addresses {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+    line-height: 32px;
+  }
+  .footer-addresses p {
+    margin: 0;
+    color: #aeb8ac;
+  }
+  .footer-caption {
+    line-height: 23px;
+  }
+
+  /* ----- 5.4 Shared FAQ ----- */
+  .faq-section {
+    padding-block: 20px;
+  }
+  .faq-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .faq-intro .section-label,
+  .contact-section > .section-label {
+    line-height: 32px;
+  }
+  .faq-intro h2 {
+    font-size: 28px;
+    line-height: 42px;
+  }
+  .faq-intro > p:last-child {
+    line-height: 32px;
+  }
+  .faq-list summary {
+    gap: 12px;
+    font-size: 18px;
+  }
+  .faq-list details:nth-child(2) summary {
+    max-width: 330px;
+  }
+  .faq-list details p {
+    line-height: 30px;
+  }
+
+  /* ----- 5.5 Shared contact section ----- */
+  .contact-section {
+    padding-block: 36px;
+  }
+  .reception-card {
+    padding: 20px 16px;
+  }
+  .reception-card > .section-label {
+    font-size: 18px;
+  }
+  .contact-section > h1,
+  .contact-section > h2,
+  .reception-card h2,
+  .reception-card h3 {
+    font-size: 28px;
+    line-height: 42px;
+  }
+  .contact-number {
+    font-size: 22px;
+    line-height: 33px;
+  }
+
+  .phone-list {
+    display: grid;
+    gap: 16px;
+    margin-top: 24px;
+    font-size: 18px;
+    line-height: 32px;
+  }
+  .phone-list li {
+    justify-content: space-between;
+  }
+
+  .location-card {
+    padding: 20px 16px;
+  }
+  .location-card h2 {
+    line-height: 32px;
+  }
+  .location-card h3 {
+    font-size: 18px;
+    line-height: 32px;
+  }
+  .location-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .route-link {
+    min-height: 44px;
+  }
+
+  /* ----- 5.6 About page ----- */
+  .intro-section {
+    padding-block: 56px 20px;
+  }
+  .breadcrumbs {
+    line-height: 32px;
+  }
+  .intro-section h1 {
+    font-size: 28px;
+    line-height: 42px;
+  }
+
+  .clinic-section {
+    padding-block: 20px;
+  }
+  .clinic-section h2 {
+    margin-top: 24px;
+    font-size: 28px;
+    line-height: 42px;
+  }
+
+  .why-section,
+  .installment-section {
+    padding-block: 20px;
+  }
+  .why-section .section-label {
+    font-size: 18px;
+    line-height: 30px;
+  }
+  .why-section h2 {
+    margin-top: 24px;
+    font-size: 34px;
+    line-height: 51px;
+  }
+  .why-grid {
+    margin-top: 24px;
+  }
+  .results-card {
+    min-height: 212px;
+    padding: 20px 16px;
+  }
+  .result-number {
+    font-size: 42px;
+    line-height: 1;
+  }
+  .results-copy h3 {
+    font-size: 20px;
+  }
+  .results-copy p {
+    font-size: 16px;
+    line-height: 26px;
+  }
+  .benefits-card {
+    padding: 20px 16px;
+  }
+  .benefits-card > h3 {
+    font-size: 22px;
+    line-height: 33px;
+  }
+  .benefits-card > p {
+    font-size: 18px;
+    line-height: 32px;
+  }
+  .benefits-grid > .benefit-column {
+    flex: 0 0 100%;
+  }
+  .benefit {
+    min-height: 156px;
+    padding: 16px;
+  }
+  .benefit h4 {
+    line-height: 32px;
+  }
+  .benefit p {
+    line-height: 25px;
+  }
+  .installment-banner {
+    grid-template-columns: 1fr;
+    min-height: 349px;
+    padding: 20px 16px;
+    align-content: start;
+  }
+  .installment-copy h2 {
+    font-size: 22px;
+    line-height: 33px;
+  }
+
+  .journal-section {
+    padding-block: 36px;
+  }
+  .journal-section .section-label {
+    line-height: 32px;
+  }
+  .journal-section h2 {
+    margin-top: 8px;
+    font-size: 28px;
+    line-height: 42px;
+  }
+  .journal-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(280px, 85%);
+    min-height: 347px;
+    margin-top: 24px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline mandatory;
+    scrollbar-width: thin;
+  }
+  .journal-card {
+    scroll-snap-align: start;
+  }
+  .journal-card img {
+    aspect-ratio: 280 / 217;
+  }
+  .journal-card p {
+    font-size: 14px;
+    line-height: 25px;
+  }
+  .journal-card h3 {
+    margin-top: -12px;
+    font-size: 18px;
+    line-height: 28px;
+  }
+  .journal-card a {
+    line-height: 25px;
+  }
+
+  /* ----- 5.7 Team page ----- */
+  .team-section {
+    padding-top: 36px;
+  }
+  .team-section h1,
+  .about-copy h2 {
+    font-size: 28px;
+    line-height: 42px;
+  }
+  .team-intro {
+    line-height: 32px;
+  }
+  .team-grid {
+    margin-block-start: -4px;
+    padding-block-end: 20px;
+  }
+  .team-grid > .team-column {
+    width: 100%;
+  }
+  .team-card h2 {
+    font-size: 18px;
+    line-height: 32px;
+  }
+
+  .wide-shell {
+    width: calc(100% - 32px);
+  }
+  .about-section {
+    padding-block: 20px;
+  }
+  .about-copy {
+    padding: 20px 16px;
+  }
+  .about-copy > .section-label {
+    line-height: 32px;
+  }
+  .about-copy > p:not(.section-label) {
+    font-size: 18px;
+  }
+  .about-links {
+    line-height: 28px;
+  }
+
+  /* ----- 5.8 Blog page ----- */
+  .blog-section {
+    padding-block: 36px;
+  }
+  .blog-section h1 {
+    font-size: 28px;
+    line-height: 42px;
+  }
+  .blog-grid {
+    --bs-gutter-y: 32px;
+    margin-top: -12px;
+  }
+  .blog-grid > .blog-column {
+    width: 100%;
+  }
+  .blog-card {
+    min-height: 0;
+  }
+  .blog-card h2 {
+    font-size: 18px;
+    line-height: 28px;
+  }
+  .blog-category {
+    line-height: 20px;
+  }
+  .read-article {
+    line-height: 24px;
+  }
+
+  .pagination-nav {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 24px;
+  }
+  .page-list {
+    gap: 4px;
+  }
+  .page-number,
+  .page-gap,
+  .page-direction {
+    min-height: 36px;
+  }
+  .page-direction {
+    padding-inline: 10px;
+  }
+  .article-dialog {
+    padding: 20px;
+  }
+  .article-body h2 {
+    font-size: 24px;
+  }
+
+  /* ----- 5.9 Article page ----- */
+  .article-section {
+    padding-block: 36px;
+  }
+  .article-header h1 {
+    margin-top: 20px;
+    font-size: 28px;
+    line-height: 42px;
+  }
+  .article-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin-top: 20px;
+    line-height: 32px;
+  }
+  .article-meta .publish-meta {
+    display: contents;
+  }
+  .publish-meta dd {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .publish-meta dt {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .views-meta {
+    grid-column: 2;
+    grid-row: 2;
+    gap: 8px;
+  }
+  .article-cover {
+    margin-top: 24px;
+  }
+  .article-text {
+    margin-top: 24px;
+  }
+  .article-inline-image {
+    margin-block: 24px;
+  }
+  .article-text h2 {
+    margin-bottom: 16px;
+    font-size: 22px;
+    line-height: 32px;
+  }
+
+  .article-help {
+    grid-template-columns: 1fr;
+    grid-template-areas: "faq" "help";
+    gap: 24px;
+    padding-block: 36px;
+  }
+  .help-card {
+    padding: 20px 16px;
+  }
+  .help-card h2 {
+    font-size: 18px;
+    line-height: 32px;
+  }
+  .help-card p {
+    margin-top: 20px;
+  }
+  .article-return {
+    justify-content: flex-start;
+    padding-block: 36px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Reduced motion
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .header-glass,
+  .header-glass.is-visible {
+    transition: none;
+  }
+}
