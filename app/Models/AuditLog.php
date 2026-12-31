@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property int $id
  * @property int|null $staff_user_id
+ * @property int|null $patient_id
  * @property string $action
  * @property string|null $auditable_type
  * @property int|null $auditable_id
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Carbon $created_at
  *
  * @property StaffUser|null $staff_user
+ * @property Patient|null $patient
  *
  * @package App\Models
  */
@@ -34,6 +36,7 @@ class AuditLog extends Model
 
 	protected $casts = [
 		'staff_user_id' => 'int',
+		'patient_id' => 'int',
 		'auditable_id' => 'int',
 		'old_values' => 'json',
 		'new_values' => 'json'
@@ -41,6 +44,7 @@ class AuditLog extends Model
 
 	protected $fillable = [
 		'staff_user_id',
+		'patient_id',
 		'action',
 		'auditable_type',
 		'auditable_id',
@@ -53,5 +57,10 @@ class AuditLog extends Model
 	public function staff_user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
 		return $this->belongsTo(StaffUser::class);
+	}
+
+	public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+		return $this->belongsTo(Patient::class);
 	}
 }

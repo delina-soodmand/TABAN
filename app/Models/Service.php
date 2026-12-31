@@ -19,15 +19,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $code
  * @property string $name
  * @property string|null $description
+ * @property string|null $prep_instructions
  * @property int $duration_minutes
  * @property int $buffer_before_minutes
  * @property int $buffer_after_minutes
  * @property int $capacity_per_slot
  * @property float $price
  * @property float $deposit_amount
+ * @property float|null $online_discount_percent
  * @property bool $requires_phone_call
  * @property bool $requires_extra_info_form
  * @property bool $requires_referral
+ * @property bool $online_booking_enabled
  * @property int $booking_lead_time_minutes
  * @property int|null $cancellation_deadline_hours
  * @property bool $is_active
@@ -57,9 +60,11 @@ class Service extends Model
 		'capacity_per_slot' => 'int',
 		'price' => 'float',
 		'deposit_amount' => 'float',
+		'online_discount_percent' => 'float',
 		'requires_phone_call' => 'bool',
 		'requires_extra_info_form' => 'bool',
 		'requires_referral' => 'bool',
+		'online_booking_enabled' => 'bool',
 		'booking_lead_time_minutes' => 'int',
 		'cancellation_deadline_hours' => 'int',
 		'is_active' => 'bool'
@@ -70,15 +75,18 @@ class Service extends Model
 		'code',
 		'name',
 		'description',
+		'prep_instructions',
 		'duration_minutes',
 		'buffer_before_minutes',
 		'buffer_after_minutes',
 		'capacity_per_slot',
 		'price',
 		'deposit_amount',
+		'online_discount_percent',
 		'requires_phone_call',
 		'requires_extra_info_form',
 		'requires_referral',
+		'online_booking_enabled',
 		'booking_lead_time_minutes',
 		'cancellation_deadline_hours',
 		'is_active'

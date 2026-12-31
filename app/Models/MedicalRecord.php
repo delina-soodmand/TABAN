@@ -22,11 +22,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $content
  * @property Carbon|null $recorded_at
  * @property bool $is_visible_to_patient
+ * @property Carbon|null $published_at
+ * @property int|null $published_by_staff_user_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
  * @property Appointment|null $appointment
  * @property StaffUser|null $staff_user
+ * @property StaffUser|null $published_by_staff_user
  * @property Patient $patient
  * @property Collection|MedicalRecordFile[] $medical_record_files
  *
@@ -41,7 +44,9 @@ class MedicalRecord extends Model
 		'appointment_id' => 'int',
 		'created_by_staff_user_id' => 'int',
 		'recorded_at' => 'datetime',
-		'is_visible_to_patient' => 'bool'
+		'is_visible_to_patient' => 'bool',
+		'published_at' => 'datetime',
+		'published_by_staff_user_id' => 'int'
 	];
 
 	protected $fillable = [
@@ -52,7 +57,9 @@ class MedicalRecord extends Model
 		'title',
 		'content',
 		'recorded_at',
-		'is_visible_to_patient'
+		'is_visible_to_patient',
+		'published_at',
+		'published_by_staff_user_id'
 	];
 
 	public function appointment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -63,6 +70,11 @@ class MedicalRecord extends Model
 	public function staff_user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
 		return $this->belongsTo(StaffUser::class, 'created_by_staff_user_id');
+	}
+
+	public function published_by_staff_user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+		return $this->belongsTo(StaffUser::class, 'published_by_staff_user_id');
 	}
 
 	public function patient(): \Illuminate\Database\Eloquent\Relations\BelongsTo

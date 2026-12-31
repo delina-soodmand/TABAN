@@ -38,6 +38,19 @@ return [
             'report' => false,
         ],
 
+        // دیسک خصوصی فایل‌های پزشکی (جواب تصویربرداری، نسخه ارجاع و ...).
+        // ریشه آن همان storage/app/private است ولی دسترسی مستقیم ندارد و
+        // فقط از طریق کنترلر یا URL امضاشده (temporaryUrl) قابل دانلود است.
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+            'visibility' => 'private',
+            'serve' => true,
+            'url' => '/private-storage',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

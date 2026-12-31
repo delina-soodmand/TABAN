@@ -1,0 +1,239 @@
+/*!
+ * TABAN — Jalali (شمسی) date picker styles
+ * Self-contained. No external fonts, images or CDN calls.
+ * Matches the TABAN admin palette (--accent: #541e32).
+ */
+
+.jalali-picker-wrap {
+  position: relative;
+  display: block;
+}
+
+.jalali-picker-input {
+  text-align: right;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Crect x='1.5' y='3' width='13' height='11' rx='2' stroke='%23541e32' stroke-width='1.3'/%3E%3Cpath d='M1.5 6.5h13M5 1.5v3M11 1.5v3' stroke='%23541e32' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 10px center;
+  padding-left: 34px;
+}
+
+.jalali-picker-input.is-invalid {
+  border-color: #b02a37;
+}
+
+.jp-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1080;
+  width: 308px;
+  max-width: 94vw;
+  padding: 12px;
+  background: var(--white, #ffffff);
+  color: var(--ink, #222622);
+  border: 1px solid var(--line-strong, #c8cfc6);
+  border-radius: var(--radius-md, 18px);
+  box-shadow: 0 18px 40px rgba(34, 38, 34, 0.18);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  direction: rtl;
+  text-align: right;
+}
+
+.jp-popup[hidden] {
+  display: none !important;
+}
+
+.jp-popup.jp-popup-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.jp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.jp-nav {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line, #e0e5de);
+  border-radius: 10px;
+  background: var(--soft, #f4f5f2);
+  color: var(--accent, #541e32);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.jp-nav:hover {
+  background: var(--accent-soft, #f5ecef);
+  border-color: var(--accent, #541e32);
+}
+
+.jp-title {
+  flex: 1 1 auto;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent, #541e32);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jp-title:hover {
+  background: var(--accent-soft, #f5ecef);
+}
+
+.jp-selectors {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.jp-selectors[hidden] {
+  display: none !important;
+}
+
+.jp-select {
+  flex: 1 1 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong, #c8cfc6);
+  border-radius: 10px;
+  background: var(--white, #ffffff);
+  color: var(--ink, #222622);
+  font-size: 13px;
+}
+
+.jp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.jp-weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  color: var(--muted, #686d67);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.jp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.jp-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink, #222622);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.jp-day:hover:not(:disabled):not(.jp-day-empty) {
+  background: var(--accent-soft, #f5ecef);
+}
+
+.jp-day-empty {
+  cursor: default;
+  pointer-events: none;
+}
+
+.jp-day.is-today {
+  border-color: var(--accent, #541e32);
+  color: var(--accent, #541e32);
+  font-weight: 700;
+}
+
+.jp-day.is-selected {
+  background: var(--accent, #541e32) !important;
+  border-color: var(--accent, #541e32);
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.jp-day.is-disabled,
+.jp-day:disabled {
+  color: #b5bab4;
+  background: transparent;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.jp-foot {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #e0e5de);
+}
+
+.jp-btn {
+  flex: 1 1 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jp-btn-primary {
+  background: var(--accent, #541e32);
+  color: #ffffff;
+}
+
+.jp-btn-primary:hover {
+  background: var(--focus, #763950);
+}
+
+.jp-btn-soft {
+  background: var(--soft, #f4f5f2);
+  border-color: var(--line, #e0e5de);
+  color: var(--ink, #222622);
+}
+
+.jp-btn-soft:hover {
+  background: var(--sage, #e7ece4);
+}
+
+@media (max-width: 420px) {
+  .jp-popup {
+    width: 288px;
+    padding: 10px;
+  }
+
+  .jp-day {
+    height: 32px;
+  }
+}
