@@ -1,0 +1,254 @@
+.services-catalog {
+  --catalog-active-edge: #6b937e;
+  --catalog-jump-offset: 24px;
+  padding-block: 48px;
+}
+
+.catalog-heading {
+  display: grid;
+  gap: 16px;
+}
+
+.catalog-heading .breadcrumbs {
+  line-height: 29px;
+}
+
+.catalog-heading h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-h1);
+  font-weight: 500;
+  line-height: 68px;
+}
+
+.catalog-layout {
+  display: grid;
+  grid-template-columns: minmax(198px, 310fr) minmax(0, 910fr);
+  align-items: start;
+  gap: 28px;
+  margin-block-start: 28px;
+}
+
+.catalog-index {
+  position: sticky;
+  inset-block-start: 24px;
+  z-index: 1;
+  padding-block-start: 24px;
+  background: var(--white);
+}
+
+.catalog-index ul {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-index a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 86px;
+  padding-inline: 1px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 26px;
+}
+
+.catalog-index a:is(:hover, [aria-current="location"]) {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--white), var(--white)) padding-box,
+    linear-gradient(68deg, var(--catalog-active-edge), #ebebeb 72%) border-box;
+  box-shadow: inset 0 2px 10px #2226220a;
+  text-decoration: none;
+}
+
+.catalog-index picture {
+  display: grid;
+  flex: 0 0 84px;
+  block-size: 84px;
+  place-items: center;
+}
+
+.catalog-index img {
+  display: block;
+  inline-size: var(--catalog-icon-size, 84px);
+  block-size: var(--catalog-icon-size, 84px);
+  object-fit: contain;
+}
+
+.catalog-index [href="#mri"] {
+  --catalog-icon-size: 70px;
+}
+
+.catalog-index [href="#bone-density"],
+.catalog-index [href="#dental-imaging"] {
+  --catalog-icon-size: 62px;
+}
+
+.catalog-details {
+  display: grid;
+  gap: 32px;
+  min-inline-size: 0;
+}
+
+.catalog-card {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--white);
+  scroll-margin-block-start: var(--catalog-jump-offset);
+}
+
+.catalog-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  aspect-ratio: 862 / 207;
+  background: var(--sage);
+}
+
+.catalog-visual.is-photo img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: cover;
+}
+
+.catalog-visual.is-icon img {
+  inline-size: min(170px, 38%);
+  block-size: 85%;
+  object-fit: contain;
+}
+
+.catalog-card h2 {
+  margin: 0;
+  color: var(--action);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 36px;
+}
+
+.catalog-copy {
+  display: grid;
+  gap: 32px;
+  color: var(--secondary);
+  font-size: 18px;
+  line-height: 32px;
+}
+
+.catalog-copy p {
+  margin: 0;
+}
+
+.catalog-appointment {
+  justify-self: start;
+  min-inline-size: 211px;
+  min-block-size: 56px;
+  padding: 12px 24px;
+  line-height: 28px;
+}
+
+.catalog-mobile-label {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .services-catalog {
+    --catalog-jump-offset: 76px;
+    padding-block: 36px;
+  }
+
+  .catalog-heading h1 {
+    font-size: 28px;
+    line-height: 42px;
+  }
+
+  .catalog-heading .breadcrumbs {
+    line-height: 32px;
+  }
+
+  .catalog-layout {
+    display: block;
+    margin-block-start: 24px;
+  }
+
+  .catalog-index {
+    inset-block-start: 0;
+    overflow-x: auto;
+    padding: 4px 0;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+
+  .catalog-index::-webkit-scrollbar {
+    display: none;
+  }
+
+  .catalog-index ul {
+    display: flex;
+    gap: 8px;
+    inline-size: max-content;
+  }
+
+  .catalog-index a {
+    min-block-size: 50px;
+    padding-inline: 0 12px;
+    font-size: 14px;
+    line-height: 24px;
+    white-space: nowrap;
+  }
+
+  .catalog-index a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .catalog-index picture {
+    flex-basis: 48px;
+    block-size: 48px;
+  }
+
+  .catalog-index img {
+    inline-size: 32px;
+    block-size: 32px;
+  }
+
+  .catalog-details {
+    gap: 24px;
+    margin-block-start: 24px;
+  }
+
+  .catalog-card {
+    padding: 20px 16px;
+  }
+
+  .catalog-card h2 {
+    font-size: 18px;
+    line-height: 32px;
+  }
+
+  .catalog-visual {
+    aspect-ratio: 326 / 162;
+  }
+
+  .catalog-desktop-label {
+    display: none;
+  }
+
+  .catalog-mobile-label {
+    display: inline;
+  }
+}

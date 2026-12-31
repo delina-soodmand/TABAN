@@ -6,11 +6,12 @@
   <title>دربارهٔ تابان | مرکز تصویربرداری پزشکی تابان</title>
   <meta name="description" content="معرفی مرکز تصویربرداری پزشکی تابان، مزایای مراجعه، راهنمای نوبت و راه‌های دسترسی.">
   <link rel="stylesheet" href="../assets/bootstrap/bootstrap.rtl.min.css">
-  <link rel="stylesheet" href="../assets/css/style.css">
-  <link rel="stylesheet" href="../assets/css/responsive.css">
-  <script src="../assets/js/main.js" defer></script>
+  <link rel="stylesheet" href="../assets/css/style.css?v=taban-motion-2">
+  <link rel="stylesheet" href="../assets/css/responsive.css?v=taban-layout-3">
+  <script src="../assets/js/main.js?v=taban-header-hover-1" defer></script>
+  <script src="../assets/js/faq-state.js" defer></script>
 </head>
-<body>
+<body class="about-page">
   <a class="skip-link" href="#main">رفتن به محتوای اصلی</a>
   <header class="site-header" id="home">
     <div class="header-inner">
@@ -18,17 +19,16 @@
       <button class="mobile-menu-button icon-button" type="button" aria-label="منوی اصلی" aria-controls="main-navigation" aria-expanded="false" data-header-item>
         <img src="../assets/img/menu.svg" width="22" height="22" alt="">
       </button>
-      <a class="brand" href="#home" aria-label="تابان، ابتدای صفحه" data-header-item>
+      <a class="brand" href="../taban-home/index.html" aria-label="تابان، صفحهٔ اصلی" data-header-item>
         <span class="brand-mark" aria-hidden="true"><img src="../assets/img/logo.png" alt=""></span>
         <span class="brand-name">تابان <small>مرکز تصویربرداری</small></span>
       </a>
       <nav class="main-navigation" id="main-navigation" aria-label="منوی اصلی">
         <div class="primary-links">
-          <a href="../taban-home/index.html" data-header-item>خانه</a>
-          <span class="unavailable" aria-disabled="true" data-header-item>خدمات تصویربرداری</span>
+          <a href="../taban-services/index.html" data-header-item>خدمات تصویربرداری</a>
           <a href="#why" data-header-item>چرا تابان</a>
           <a href="#guide" data-header-item>راهنمای مراجعه</a>
-          <a href="#about" aria-current="page" data-header-item>دربارهٔ تابان</a>
+          <a href="../taban-about/index.html" data-header-item>دربارهٔ تابان</a>
         </div>
         <a class="pill desktop-appointment" href="#contact" data-header-item>تماس و دریافت نوبت</a>
       </nav>
@@ -39,14 +39,14 @@
   <main id="main">
     <section class="intro-section content-shell" id="about" aria-labelledby="about-title">
       <nav class="breadcrumbs" aria-label="مسیر صفحه">
-        <a href="#home">تابان</a><span aria-hidden="true">/</span><span aria-current="page">دربارهٔ تابان</span>
+        <a href="../taban-home/index.html">تابان</a><span aria-hidden="true">/</span><span aria-current="page">دربارهٔ تابان</span>
       </nav>
       <h1 id="about-title">برای روشن‌تر شدن مسیر سلامت شما.</h1>
       <p class="intro-copy">تابان، مرکز تصویربرداری پزشکی است. از آشنایی با خدمات تا هماهنگی نوبت و دریافت گزارش، می‌توانید اطلاعات موردنیاز مراجعه‌تان را از طریق تماس با پذیرش دنبال کنید.</p>
     </section>
 
     <section class="clinic-section content-shell" aria-labelledby="clinic-title">
-      <img class="clinic-image" src="../assets/img/reception.png" width="1248" height="440" alt="فضای پذیرش مرکز تصویربرداری تابان" fetchpriority="high">
+      <img class="clinic-image" src="../assets/img/about-interior.jpg" width="1248" height="440" alt="فضای پذیرش مرکز تصویربرداری تابان" fetchpriority="high">
       <h2 id="clinic-title">هدف ما؛ تجربه‌ای روشن، محترمانه و آرام‌تر در مسیر تصویربرداری.</h2>
       <p class="intro-copy">تابان، مرکز تصویربرداری پزشکی است. از آشنایی با خدمات تا هماهنگی نوبت و دریافت گزارش، می‌توانید اطلاعات موردنیاز مراجعه‌تان را از طریق تماس با پذیرش دنبال کنید.</p>
     </section>
@@ -102,6 +102,7 @@
           <h2 id="installment-title">شرایط اقساط برای مراجعین تابان</h2>
           <p>در روز نوبت دنبالتان می‌آییم؛ پس از انجام تصویربرداری هم شما را برمی‌گردانیم. سرویس را هنگام نوبت‌گیری با پذیرش هماهنگ کنید.</p>
         </div>
+        <div class="installment-visual"><img src="../assets/img/about-installment.png" alt="" width="1200" height="1200" loading="lazy"></div>
       </div>
     </section>
 
@@ -138,22 +139,22 @@
       <h2 id="guide-title">با آگاهی بیشتر، مراجعه کنید.</h2>
       <div class="journal-grid" tabindex="0" role="group" aria-label="مطالب راهنمای مراجعه">
         <article class="journal-card">
-          <img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy">
-          <p>اولین مراجعه</p>
-          <h3>پیش از اولین مراجعه چه اطلاعاتی آماده کنیم؟</h3>
-          <a href="#documents" data-faq-link aria-label="خواندن مطلب، پیش از اولین مراجعه چه اطلاعاتی آماده کنیم؟">خواندن مطلب <span aria-hidden="true">←</span></a>
-        </article>
-        <article class="journal-card">
-          <img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy">
-          <p>مسیر مراجعه</p>
-          <h3>از پذیرش تا دریافت گزارش؛ چه سؤال‌هایی بپرسیم؟</h3>
-          <a href="#report-time" data-faq-link aria-label="خواندن مطلب، از پذیرش تا دریافت گزارش؛ چه سؤال‌هایی بپرسیم؟">خواندن مطلب <span aria-hidden="true">←</span></a>
-        </article>
-        <article class="journal-card">
-          <img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy">
+          <picture><source media="(max-width: 767.98px)" srcset="../assets/img/home-journal.png"><img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy"></picture>
           <p>راهنمای دریافت نوبت</p>
           <h3>برای نوبت ام‌آر‌آی از کجا شروع کنیم؟</h3>
-          <a href="#booking" data-faq-link aria-label="خواندن مطلب، برای نوبت ام‌آر‌آی از کجا شروع کنیم؟">خواندن مطلب <span aria-hidden="true">←</span></a>
+          <a href="../taban-blog-detail/index.html" aria-label="خواندن مطلب، برای نوبت ام‌آر‌آی از کجا شروع کنیم؟">خواندن مطلب <span aria-hidden="true">←</span></a>
+        </article>
+        <article class="journal-card">
+          <picture><source media="(max-width: 767.98px)" srcset="../assets/img/home-journal.png"><img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy"></picture>
+          <p>مسیر مراجعه</p>
+          <h3>از پذیرش تا دریافت گزارش؛ چه سؤال‌هایی بپرسیم؟</h3>
+          <a href="../taban-blog/index.html#article-process" aria-label="خواندن مطلب، از پذیرش تا دریافت گزارش؛ چه سؤال‌هایی بپرسیم؟">خواندن مطلب <span aria-hidden="true">←</span></a>
+        </article>
+        <article class="journal-card">
+          <picture><source media="(max-width: 767.98px)" srcset="../assets/img/home-journal.png"><img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy"></picture>
+          <p>اولین مراجعه</p>
+          <h3>پیش از اولین مراجعه چه اطلاعاتی آماده کنیم؟</h3>
+          <a href="../taban-blog/index.html#article-first-visit" aria-label="خواندن مطلب، پیش از اولین مراجعه چه اطلاعاتی آماده کنیم؟">خواندن مطلب <span aria-hidden="true">←</span></a>
         </article>
       </div>
     </section>
@@ -165,7 +166,7 @@
         <article class="reception-card">
           <p class="section-label">ارتباط با پذیرش</p>
           <h3>یک تماس،<br> برای قدم بعدی.</h3>
-          <p class="contact-number">[شماره تماس مرکز]</p>
+          <p class="contact-number"><a dir="ltr" href="tel:+981133032510">۰۱۱۳۳۰۳۲۵۱۰</a></p>
           <a class="pill appointment-link" href="#transport">هماهنگی نوبت و رفت‌وبرگشت</a>
           <dl class="contact-details">
             <dt>ساعات کاری</dt>
@@ -181,11 +182,11 @@
           </div>
           <div class="location-row">
             <div><p>آدرس مرکز تصویربرداری</p><address>ساری، کیلومتر ۵ جاده فرح‌آباد، ابتدای فیروزکنده</address></div>
-            <a class="route-link" href="https://www.google.com/maps/search/?api=1&amp;query=مرکز+تصویربرداری+تابان+فیروزکنده+ساری" aria-label="مسیریابی به مرکز تصویربرداری تابان">مسیریابی</a>
+            <a class="route-link" href="https://www.google.com/maps/dir/?api=1&amp;destination=36.6363%2C53.0712" aria-label="مسیریابی به مرکز تصویربرداری تابان">مسیریابی</a>
           </div>
           <div class="location-row">
             <div><p>آدرس کلینیک تصویربرداری</p><address>ساری، خیابان امیرمازندرانی، ابتدای کوچه یاس، کلینیک تابان</address></div>
-            <a class="route-link" href="https://www.google.com/maps/search/?api=1&amp;query=کلینیک+تابان+کوچه+یاس+ساری" aria-label="مسیریابی به کلینیک تابان">مسیریابی</a>
+            <a class="route-link" href="https://www.google.com/maps/dir/?api=1&amp;destination=36.5664%2C53.0518" aria-label="مسیریابی به کلینیک تابان">مسیریابی</a>
           </div>
         </article>
       </div>
@@ -195,10 +196,10 @@
   <footer class="site-footer">
     <div class="footer-shell">
       <div class="footer-main">
-        <a class="footer-brand" href="#home">تابان</a>
+        <a class="footer-brand" href="../taban-home/index.html">تابان</a>
         <div>
           <nav aria-label="پیوندهای پایین صفحه">
-            <a href="../taban-home/index.html">خانه</a><span class="unavailable" aria-disabled="true">خدمات</span><a href="../taban-team/index.html">تیم تابان</a><a href="#about">دربارهٔ ما</a><a href="#contact">تماس</a><a href="#guide">بلاگ</a>
+            <a href="../taban-services/index.html">خدمات</a><a href="../taban-team/index.html">تیم تابان</a><a href="../taban-about/index.html">دربارهٔ ما</a><a href="../taban-contact/index.html">تماس</a><a href="../taban-blog/index.html">بلاگ</a>
           </nav>
           <p class="footer-tagline">تصویری روشن‌تر، برای قدم بعدی شما.</p>
           <div class="footer-addresses">

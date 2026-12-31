@@ -3,7 +3,7 @@
    1. Large screens (≥ 1392px)
    -------------------------------------------------------------------------- */
 @media (min-width: 1392px) {
-  .contact-section {
+  .contact-page .contact-section {
     position: relative;
     left: -24px;
   }
@@ -65,8 +65,8 @@
   }
 
   /* team page */
-  .team-grid > .team-column {
-    width: 50%;
+  .team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .about-visual img {
     position: static;
@@ -75,6 +75,9 @@
   }
   .about-panel {
     min-height: 0;
+  }
+  .home-page .why-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* home page */
@@ -111,8 +114,8 @@
   }
 
   /* blog page */
-  .blog-grid > .blog-column {
-    width: 50%;
+  .blog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .blog-card {
     min-height: 0;
@@ -153,14 +156,16 @@
     flex-direction: column;
     gap: 3px;
     color: #53192f;
+    font-family: "Kalameh(FaNum)", "Kalameh FaNum", var(--font-vazirmatn);
     font-size: 16px;
     font-weight: 700;
     line-height: 1.15;
   }
   .brand-name small {
     color: #353535;
+    font-family: var(--font-peyda);
     font-size: 12px;
-    font-weight: 400;
+    font-weight: 300;
   }
 
   .icon-button {
@@ -211,19 +216,31 @@
   .header-glass.is-menu-item {
     border-radius: 14px;
   }
+  .header-glass {
+    --glass-blur: 9px;
+    box-shadow: inset 0 1px 1px #fffc, 0 3px 10px #24382d19;
+  }
   .desktop-appointment {
     width: 100%;
     margin-top: 8px;
   }
 
   /* ----- 5.2 Home: Hero / Trust / Services / Journey ----- */
-  .hero-section {
+  .home-page .hero-section {
+    width: 100%;
     padding-block: 0;
   }
   .hero-panel {
     min-height: 480px;
     border-radius: var(--radius-md) var(--radius-md) 0 0;
     margin-inline: 0;
+  }
+  .hero-image {
+    inset: -29px auto auto -32.4%;
+    width: 237%;
+    height: 516px;
+    max-width: none;
+    object-fit: fill;
   }
   .hero-panel::after {
     background: linear-gradient(
@@ -234,99 +251,179 @@
   }
   .hero-content {
     width: 100%;
-    padding: var(--space-5) var(--space-4) var(--space-8);
-    justify-items: stretch;
-    gap: var(--space-4);
+    margin: 0;
+    padding: 254px var(--space-3) var(--space-5);
+    gap: var(--space-1);
   }
   .hero-content h1 {
     font-size: 28px;
+    line-height: 42px;
     color: var(--soft);
   }
   .hero-copy {
     font-size: 16px;
+    line-height: 28px;
     color: rgba(255, 255, 255, 0.8);
   }
-  .hero-eyebrow {
+  .hero-eyebrow,
+  .hero-note,
+  .hero-reassurance-copy {
     display: none;
   }
-  .hero-cta {
+  .hero-line-break {
+    display: none;
+  }
+  .hero-content .hero-cta {
     width: 240px;
+    margin-top: var(--space-1);
     background: var(--soft);
     color: var(--ink);
   }
-  .hero-note {
-    color: rgba(255, 255, 255, 0.8);
-  }
   .hero-reassurance {
-    position: static;
+    position: absolute;
+    inset: 20px 16px auto;
     width: auto;
-    margin: 0 var(--space-4) var(--space-4);
+    padding: 8px 12px;
     background: rgba(255, 255, 255, 0.64);
+  }
+  .hero-reassurance-title {
+    font-size: 14px;
+    line-height: 25px;
   }
 
   .trust-ribbon {
-    padding-block: var(--space-5);
+    position: relative;
+    margin-top: -18px;
+    padding-block: 41px 40px;
+    background: var(--white);
   }
   .trust-ribbon-inner {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
+    gap: var(--space-5);
     justify-content: flex-start;
   }
   .trust-item {
     font-size: 13px;
+    gap: var(--space-1);
   }
   .trust-icon {
     width: 32px;
     height: 32px;
   }
+  .trust-desktop-label {
+    display: none;
+  }
+  .trust-mobile-label {
+    display: inline;
+  }
 
   .services-section {
-    padding-block: var(--space-5) var(--space-8);
+    padding-block: 36px;
+  }
+  .services-section > .section-label {
+    line-height: 32px;
   }
   .services-section h2 {
+    margin-top: var(--space-5);
     font-size: 28px;
+    line-height: 42px;
   }
   .services-grid {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin-top: var(--space-5);
+  }
+  .service-card {
+    padding: 17px;
+  }
+  .service-card-radiology {
+    grid-column: 1 / -1;
+  }
+  .service-card-ct {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .service-card-ultrasound {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .service-card .service-kicker,
+  .service-action-desktop {
+    display: none;
+  }
+  .service-card h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .service-image {
+    aspect-ratio: 135 / 137;
+  }
+  .service-card-radiology .service-image {
+    aspect-ratio: 324 / 186;
+    object-position: center 32%;
+  }
+  .service-action {
+    line-height: 24px;
+  }
+  .service-action-mobile {
+    display: inline;
   }
   .services-more {
     grid-template-columns: 1fr;
-    gap: var(--space-3);
+    gap: 18px;
+    margin-top: var(--space-4);
   }
-  .services-more li {
-    min-height: 56px;
+  .services-more a {
+    min-height: 84px;
+    padding-inline: var(--space-3);
   }
 
   .journey-section {
-    padding-block: var(--space-8);
+    padding-block: 32px;
   }
   .journey-layout {
     grid-template-columns: 1fr;
-    gap: var(--space-6);
+    gap: var(--space-5);
   }
   .journey-heading h2 {
     font-size: 28px;
     line-height: 42px;
   }
   .journey-step {
-    gap: var(--space-3);
+    gap: var(--space-1);
   }
   .journey-number {
-    width: 36px;
-    height: 36px;
-    font-size: 14px;
+    width: 41px;
+    height: 41px;
+    font-size: 16px;
+  }
+  .journey-steps {
+    min-height: 399px;
+    align-content: end;
+    gap: 25px;
+    padding-inline-start: 22px;
+    background: url("../img/journey-mobile.svg") center top / 100% auto no-repeat;
   }
   .journey-steps::before {
-    inset-inline-start: 17px;
+    display: none;
   }
+  .journey-step:nth-child(1) { margin-inline-start: 17px; }
+  .journey-step:nth-child(2) { margin-inline-start: 51px; }
+  .journey-step:nth-child(3) { margin-inline-start: 59px; }
+  .journey-step:nth-child(4) { margin-inline-start: 44px; }
   .journey-copy h3 {
-    font-size: 16px;
-    line-height: 1.4;
+    font-size: 18px;
+    line-height: 32px;
   }
   .journey-copy p {
-    font-size: 12px;
+    font-size: 13px;
+    line-height: 23px;
+    margin-top: 0;
     line-height: 1.7;
   }
 
@@ -337,6 +434,7 @@
   .footer-main {
     grid-template-columns: 1fr;
     gap: 24px;
+    min-height: 323px;
   }
   .footer-brand {
     font-size: 36px;
@@ -370,6 +468,9 @@
   .faq-section {
     padding-block: 20px;
   }
+  .contact-page .faq-section {
+    padding-block: 36px;
+  }
   .faq-layout {
     grid-template-columns: 1fr;
     gap: 24px;
@@ -399,6 +500,25 @@
   /* ----- 5.5 Shared contact section ----- */
   .contact-section {
     padding-block: 36px;
+  }
+  .home-page .contact-section,
+  .contact-page .contact-section {
+    padding-block: 36px;
+  }
+  .home-page .contact-section h2 {
+    margin-top: 8px;
+  }
+  .home-page .contact-section h2 br {
+    display: none;
+  }
+  .about-page .contact-section {
+    padding-block: 20px;
+  }
+  .about-page main {
+    padding-block-end: 36px;
+  }
+  .contact-page .reception-card {
+    min-height: auto;
   }
   .reception-card {
     padding: 20px 16px;
@@ -461,16 +581,25 @@
 
   .clinic-section {
     padding-block: 20px;
+    gap: 24px;
+  }
+  .clinic-image {
+    aspect-ratio: 358 / 126;
   }
   .clinic-section h2 {
-    margin-top: 24px;
     font-size: 28px;
     line-height: 42px;
+  }
+  .clinic-section .intro-copy {
+    margin-top: 0;
   }
 
   .why-section,
   .installment-section {
     padding-block: 20px;
+  }
+  .home-page .why-section {
+    padding-block: 36px;
   }
   .why-section .section-label {
     font-size: 18px;
@@ -486,18 +615,23 @@
   }
   .results-card {
     min-height: 212px;
-    padding: 20px 16px;
+    padding: 0;
   }
   .result-number {
-    font-size: 42px;
-    line-height: 1;
+    font-size: 34px;
+    line-height: 51px;
+  }
+  .results-copy {
+    min-height: inherit;
+    padding: 20px 16px;
   }
   .results-copy h3 {
-    font-size: 20px;
+    font-size: 22px;
+    line-height: 33px;
   }
   .results-copy p {
-    font-size: 16px;
-    line-height: 26px;
+    font-size: 18px;
+    line-height: 32px;
   }
   .benefits-card {
     padding: 20px 16px;
@@ -510,6 +644,21 @@
     font-size: 18px;
     line-height: 32px;
   }
+  .home-page .benefits-card > h3 {
+    font-size: 20px;
+    line-height: 30px;
+  }
+  .home-page .benefits-card > p {
+    margin-top: 8px;
+    font-size: 16px;
+    line-height: 28px;
+  }
+  .benefits-grid {
+    margin-top: 0;
+  }
+  .about-page .benefits-grid {
+    margin-top: 24px;
+  }
   .benefits-grid > .benefit-column {
     flex: 0 0 100%;
   }
@@ -521,17 +670,22 @@
     line-height: 32px;
   }
   .benefit p {
+    font-size: 14px;
     line-height: 25px;
   }
   .installment-banner {
     grid-template-columns: 1fr;
-    min-height: 349px;
+    gap: 24px;
     padding: 20px 16px;
     align-content: start;
   }
   .installment-copy h2 {
     font-size: 22px;
     line-height: 33px;
+  }
+  .installment-visual {
+    grid-column: 1;
+    grid-row: 2;
   }
 
   .journal-section {
@@ -549,7 +703,7 @@
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: min(280px, 85%);
-    min-height: 347px;
+    height: 347px;
     margin-top: 24px;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
@@ -567,7 +721,6 @@
     line-height: 25px;
   }
   .journal-card h3 {
-    margin-top: -12px;
     font-size: 18px;
     line-height: 28px;
   }
@@ -577,7 +730,16 @@
 
   /* ----- 5.7 Team page ----- */
   .team-section {
-    padding-top: 36px;
+    padding-block: 36px 0;
+  }
+  .team-page main {
+    padding-block-end: 36px;
+  }
+  .team-page .contact-section {
+    padding-block: 20px;
+  }
+  .team-page .contact-section > .section-label {
+    line-height: 32px;
   }
   .team-section h1,
   .about-copy h2 {
@@ -588,11 +750,9 @@
     line-height: 32px;
   }
   .team-grid {
-    margin-block-start: -4px;
-    padding-block-end: 20px;
-  }
-  .team-grid > .team-column {
-    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-block: 24px 40px;
   }
   .team-card h2 {
     font-size: 18px;
@@ -627,31 +787,36 @@
     line-height: 42px;
   }
   .blog-grid {
-    --bs-gutter-y: 32px;
-    margin-top: -12px;
-  }
-  .blog-grid > .blog-column {
-    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding-block: 20px 0;
   }
   .blog-card {
     min-height: 0;
   }
   .blog-card h2 {
+    margin-top: -4px;
     font-size: 18px;
-    line-height: 28px;
+    line-height: 32px;
+  }
+  .blog-card-link img {
+    aspect-ratio: 358 / 217;
+    margin-bottom: 0;
   }
   .blog-category {
-    line-height: 20px;
+    font-size: 13px;
+    line-height: 23px;
   }
   .read-article {
-    line-height: 24px;
+    margin-top: -4px;
+    line-height: 25px;
   }
 
   .pagination-nav {
     flex-direction: column-reverse;
     align-items: flex-start;
     gap: 8px;
-    margin-top: 24px;
+    margin-top: 32px;
   }
   .page-list {
     gap: 4px;
@@ -676,7 +841,7 @@
     padding-block: 36px;
   }
   .article-header h1 {
-    margin-top: 20px;
+    margin-top: 16px;
     font-size: 28px;
     line-height: 42px;
   }
@@ -741,11 +906,41 @@
 }
 
 /* --------------------------------------------------------------------------
-   6. Reduced motion
+   6. Navigation without JavaScript
    -------------------------------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  .header-glass,
-  .header-glass.is-visible {
-    transition: none;
+@media (max-width: 767.98px) and (scripting: none) {
+  .header-inner {
+    height: auto;
+    min-height: 72px;
+    flex-wrap: wrap;
+  }
+  .mobile-menu-button {
+    display: none;
+  }
+  .main-navigation {
+    position: static;
+    order: 1;
+    display: flex;
+    flex: 0 0 100%;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 0 16px;
+  }
+  .main-navigation::before {
+    display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .about-page .journal-grid {
+    height: auto;
+    align-items: start;
+  }
+
+  .contact-page .phone-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
   }
 }

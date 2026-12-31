@@ -6,11 +6,12 @@
   <title>تابان | مرکز تصویربرداری پزشکی تابان</title>
   <meta name="description" content="مرکز تصویربرداری پزشکی تابان؛ خدمات تصویربرداری، سرویس رفت‌وبرگشت، گزارش زیر ۲۴ ساعت و شرایط اقساطی.">
   <link rel="stylesheet" href="../assets/bootstrap/bootstrap.rtl.min.css">
-  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/style.css?v=taban-motion-2">
   <link rel="stylesheet" href="../assets/css/responsive.css">
-  <script src="../assets/js/main.js" defer></script>
+  <script src="../assets/js/main.js?v=taban-header-hover-1" defer></script>
+  <script src="../assets/js/journey.js?v=taban-motion-4" defer></script>
 </head>
-<body>
+<body class="home-page">
   <a class="skip-link" href="#main">رفتن به محتوای اصلی</a>
 
   <header class="site-header" id="home">
@@ -19,13 +20,13 @@
       <button class="mobile-menu-button icon-button" type="button" aria-label="منوی اصلی" aria-controls="main-navigation" aria-expanded="false" data-header-item>
         <img src="../assets/img/menu.svg" width="22" height="22" alt="">
       </button>
-      <a class="brand" href="#home" aria-label="تابان، ابتدای صفحه" data-header-item>
+      <a class="brand" href="../taban-home/index.html" aria-label="تابان، صفحهٔ اصلی" data-header-item>
         <span class="brand-mark" aria-hidden="true"><img src="../assets/img/logo.png" alt=""></span>
         <span class="brand-name">تابان <small>مرکز تصویربرداری</small></span>
       </a>
       <nav class="main-navigation" id="main-navigation" aria-label="منوی اصلی">
         <div class="primary-links">
-          <span class="unavailable" aria-disabled="true" data-header-item>خدمات تصویربرداری</span>
+          <a href="../taban-services/index.html" data-header-item>خدمات تصویربرداری</a>
           <a href="#why" data-header-item>چرا تابان</a>
           <a href="#guide" data-header-item>راهنمای مراجعه</a>
           <a href="../taban-about/index.html" data-header-item>دربارهٔ تابان</a>
@@ -40,11 +41,11 @@
     <!-- 02 / Hero -->
     <section class="hero-section wide-shell" aria-labelledby="hero-title">
       <div class="hero-panel">
-        <img class="hero-image" src="../assets/img/reception.png" width="1392" height="696" alt="فضای مرکز تصویربرداری تابان" fetchpriority="high">
+        <img class="hero-image" src="../assets/img/home-hero.png" width="1392" height="696" alt="" fetchpriority="high">
         <div class="hero-content">
           <p class="hero-eyebrow">تصویربرداری پزشکی، با همراهی تابان</p>
-          <h1 id="hero-title">تصویری روشن. خیالی آسوده‌تر.</h1>
-          <p class="hero-copy">از اولین تماس تا دریافت نتیجه؛ برای هر قدم، کنار شما هستیم.</p>
+          <h1 id="hero-title">تصویری روشن.<br class="hero-line-break"> خیالی آسوده‌تر.</h1>
+          <p class="hero-copy">از اولین تماس تا دریافت نتیجه؛<br class="hero-line-break"> برای هر قدم، کنار شما هستیم.</p>
           <a class="pill hero-cta" href="#contact">تماس و دریافت نوبت</a>
           <p class="hero-note">نوبت‌گیری تلفنی · هماهنگی پیش از مراجعه</p>
         </div>
@@ -59,63 +60,67 @@
     <section class="trust-ribbon" aria-label="مزایای تابان">
       <div class="content-shell trust-ribbon-inner">
         <span class="trust-item">
-          <span class="trust-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="1.5"/><path d="M16 9v7l4.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </span>
-          تحویل نتیجه زیر ۲۴ ساعت
+          <img class="trust-icon" src="../assets/img/trust-time.svg" alt="" width="32" height="32">
+          <span class="trust-desktop-label">تحویل نتیجه زیر ۲۴ ساعت</span><span class="trust-mobile-label">تحویل زیر ۲۴ ساعت</span>
         </span>
         <span class="trust-item">
-          <span class="trust-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><rect x="6" y="9" width="20" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M10 9V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2M11 15h4M11 19h4M20 14v6M17 17h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </span>
+          <img class="trust-icon" src="../assets/img/trust-payments.svg" alt="" width="32" height="32">
           شرایط اقساطی
         </span>
         <span class="trust-item">
-          <span class="trust-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M5 19l3-7a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l3 7v5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1H9v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10.5" cy="19.5" r="1.5" fill="currentColor"/><circle cx="21.5" cy="19.5" r="1.5" fill="currentColor"/></svg>
-          </span>
+          <img class="trust-icon" src="../assets/img/trust-transport.svg" alt="" width="32" height="32">
           سرویس رفت و برگشت
         </span>
         <span class="trust-item">
-          <span class="trust-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M16 4l9 3v7c0 5.5-3.8 9.8-9 13-5.2-3.2-9-7.5-9-13V7l9-3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11.5 16l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </span>
-          بازبینی دوباره توسط متخصص‌ها
+          <img class="trust-icon" src="../assets/img/trust-review.svg" alt="" width="32" height="32">
+          <span class="trust-desktop-label">بازبینی دوباره توسط متخصص‌ها</span><span class="trust-mobile-label">بازبینی متخصص‌ها</span>
         </span>
       </div>
     </section>
 
     <!-- 04 / Services -->
-    <section class="services-section content-shell" aria-labelledby="services-title">
+    <section class="services-section content-shell" id="services" aria-labelledby="services-title">
       <p class="section-label">خدمات تصویربرداری</p>
       <h2 id="services-title">خدمت موردنیازتان را پیدا کنید.</h2>
 
       <div class="services-grid">
-        <article class="service-card">
-          <p class="service-kicker">ULTRASOUND</p>
-          <h3>سونوگرافی</h3>
-          <img class="service-image" src="../assets/img/journal.png" width="354" height="334" alt="" loading="lazy">
-          <p class="service-action"><span aria-hidden="true">‹</span> آشنایی با خدمت و هماهنگی نوبت</p>
+        <article class="service-card service-card-radiology">
+          <p class="service-kicker" lang="en">MRI</p>
+          <h3 id="service-radiology">رادیولوژی</h3>
+          <a class="service-link" href="../taban-services/index.html#radiology" aria-labelledby="service-radiology">
+            <picture>
+              <img class="service-image" src="../assets/img/service-radiology.png" width="354" height="334" alt="" loading="lazy">
+            </picture>
+            <span class="service-action"><span aria-hidden="true">‹</span><span class="service-action-desktop">آشنایی با خدمت و هماهنگی نوبت</span><span class="service-action-mobile" aria-hidden="true">رادیولوژی</span></span>
+          </a>
         </article>
-        <article class="service-card">
-          <p class="service-kicker">CT SCAN</p>
-          <h3>سی‌تی‌اسکن</h3>
-          <img class="service-image" src="../assets/img/journal.png" width="354" height="334" alt="" loading="lazy">
-          <p class="service-action"><span aria-hidden="true">‹</span> آشنایی با خدمت و هماهنگی نوبت</p>
+        <article class="service-card service-card-ct">
+          <p class="service-kicker" lang="en">CT SCAN</p>
+          <h3 id="service-ct">سی‌تی‌اسکن</h3>
+          <a class="service-link" href="#contact" aria-labelledby="service-ct">
+            <picture><source media="(max-width: 767.98px)" srcset="../assets/img/service-ct-mobile.jpg">
+              <img class="service-image" src="../assets/img/service-ct.png" width="354" height="334" alt="" loading="lazy">
+            </picture>
+            <span class="service-action"><span aria-hidden="true">‹</span><span class="service-action-desktop">آشنایی با خدمت و هماهنگی نوبت</span><span class="service-action-mobile" aria-hidden="true">سی‌تی‌اسکن</span></span>
+          </a>
         </article>
-        <article class="service-card">
-          <p class="service-kicker">MRI</p>
-          <h3>رادیولوژی</h3>
-          <img class="service-image" src="../assets/img/journal.png" width="354" height="334" alt="" loading="lazy">
-          <p class="service-action"><span aria-hidden="true">‹</span> آشنایی با خدمت و هماهنگی نوبت</p>
+        <article class="service-card service-card-ultrasound">
+          <p class="service-kicker" lang="en">ULTRASOUND</p>
+          <h3 id="service-ultrasound">سونوگرافی</h3>
+          <a class="service-link" href="#contact" aria-labelledby="service-ultrasound">
+            <picture>
+              <img class="service-image" src="../assets/img/service-ultrasound.png" width="354" height="334" alt="" loading="lazy">
+            </picture>
+            <span class="service-action"><span aria-hidden="true">‹</span><span class="service-action-desktop">آشنایی با خدمت و هماهنگی نوبت</span><span class="service-action-mobile" aria-hidden="true">سونوگرافی</span></span>
+          </a>
         </article>
       </div>
 
       <ul class="services-more" aria-label="سایر خدمات">
-        <li><span class="services-more-icon" aria-hidden="true"></span><span>ام‌آر‌آی</span><span class="services-more-arrow" aria-hidden="true">‹</span></li>
-        <li><span class="services-more-icon" aria-hidden="true"></span><span>ماموگرافی</span><span class="services-more-arrow" aria-hidden="true">‹</span></li>
-        <li><span class="services-more-icon" aria-hidden="true"></span><span>تصویربرداری ندان</span><span class="services-more-arrow" aria-hidden="true">‹</span></li>
-        <li><span class="services-more-icon" aria-hidden="true"></span><span>تراکم استخوان</span><span class="services-more-arrow" aria-hidden="true">‹</span></li>
+        <li><a href="../taban-services/index.html#mri"><img class="services-more-icon" src="../assets/img/service-icon-mri.png" alt=""><span>ام‌آر‌آی</span><span class="services-more-arrow" aria-hidden="true">‹</span></a></li>
+        <li><a href="../taban-services/index.html#mammography"><img class="services-more-icon" src="../assets/img/service-icon-mammography.png" alt=""><span>ماموگرافی</span><span class="services-more-arrow" aria-hidden="true">‹</span></a></li>
+        <li><a href="../taban-services/index.html#dental-imaging"><img class="services-more-icon" src="../assets/img/service-icon-dental.png" alt=""><span>تصویربرداری ندان</span><span class="services-more-arrow" aria-hidden="true">‹</span></a></li>
+        <li><a href="../taban-services/index.html#bone-density"><img class="services-more-icon" src="../assets/img/service-icon-bone-density.png" alt=""><span>تراکم استخوان</span><span class="services-more-arrow" aria-hidden="true">‹</span></a></li>
       </ul>
     </section>
 
@@ -166,48 +171,77 @@
 
     <!-- 06 / Journey -->
     <section class="journey-section" id="journey" aria-labelledby="journey-title">
-      <div class="content-shell journey-layout">
-        <div class="journey-heading">
-          <p class="section-label">مراحل مراجعه</p>
-          <h2 id="journey-title">پنج قدم روشن. از تماس تا نتیجه.</h2>
+      <div class="journey-stage">
+        <svg class="journey-orbit" viewBox="0 0 1440 788" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+          <path data-journey-track pathLength="1" d="M1003 -52 A441 441 0 0 0 1003 830" />
+          <path data-journey-progress pathLength="1" d="M1003 -52 A441 441 0 0 0 1003 830" />
+          <g transform="matrix(1 0 0 1 877 268)">
+            <g data-orbit-core><g transform="matrix(1 0 0 1 76 78)" xmlns="http://www.w3.org/2000/svg"><path d="M108.48 0.16C171.6 -3.17 225.48 45.49 228.84 108.89C232.19 172.28 183.77 226.42 120.66 229.83C57.48 233.25 3.53 184.56 0.16 121.11C-3.2 57.66 45.31 3.5 108.48 0.16Z" fill="rgb(84 30 50)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="-16"><g transform="matrix(1 0 0 1 20 64)" xmlns="http://www.w3.org/2000/svg"><path d="M13.39 21.32C8.77 16.8 6.78 11.29 10.56 5.39C12.29 2.69 15.03 0.81 18.17 0.2C21.64 -0.47 25.24 0.6 28.1 2.6L28.76 3.65C34.66 10.49 34.6 16.99 27.33 20.87C23.82 22.75 14.59 23.49 14.94 23.26C8.94 27.32 4.49 42.65 0 47C2.17 37.31 8.02 29.82 13.39 21.32Z" fill="rgb(221 225 218)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="inner"><g transform="matrix(1 0 0 1 288 75)" xmlns="http://www.w3.org/2000/svg"><path d="M60.45 106.49C59.07 78.29 49.68 51.06 33.37 28.03C27.97 20.34 22.05 13.89 15.46 7.22C14.08 5.83 8.76 1.37 9.28 0C12.2 1.39 16.14 5.69 18.49 8.09C34.17 24.04 46.18 43.22 53.69 64.29C66.64 101.61 64.38 142.52 47.42 178.18C37.56 198.81 24.3 215.67 6.82 230.14C5.11 231.55 2.83 233.47 1.29 235C0.99 234.32 0.55 233.71 0 233.22C2.64 232 6.64 228.58 8.89 226.59C40.92 198.26 57.89 162.69 60.46 120.15L60.45 106.49Z" fill="rgb(121 120 121)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="inner"><g transform="matrix(1 0 0 1 348 181)" xmlns="http://www.w3.org/2000/svg"><path d="M0 0C1.08 4.62 1.56 9.4 0.01 14L0 0Z" fill="rgb(170 170 172)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="inner"><g transform="matrix(1 0 0 1 70 269)" xmlns="http://www.w3.org/2000/svg"><path d="M175 63.79C156.61 69.58 137.31 71.91 118.08 70.68C80.5 68.35 50.55 54.45 23.38 28.3C15.71 20.91 7.29 10.41 0 2.11L0.42 0.54L1.64 0C4.17 1.67 5.45 5.77 7.44 8.36C48.72 61.89 109.07 81.15 174.48 62.3C174.61 62.81 174.79 63.31 175 63.79Z" fill="rgb(121 120 121)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="-16"><g transform="matrix(1 0 0 1 244 320)" xmlns="http://www.w3.org/2000/svg"><path d="M0.28 11.22C-0.85 6.79 1.53 2.22 5.8 0.59C10.07 -1.04 14.88 0.8 16.99 4.86C17.23 5.33 17.43 5.82 17.59 6.33C19.01 10.88 16.63 15.74 12.17 17.42C7.71 19.1 2.72 17.01 0.78 12.66C0.57 12.19 0.4 11.71 0.28 11.22Z" fill="rgb(101 109 100)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="-11"><g transform="matrix(1 0 0 1 31 295)" xmlns="http://www.w3.org/2000/svg"><path d="M17.95 24.54C10.78 16.07 6.34 9.88 0 0.8L0.43 0C0.63 0.16 18.57 23.87 18.95 24.61C23.63 24.69 28.31 24.74 33 24.76C32.5 29.85 32.5 33.91 32.48 39C28.62 38.75 22.38 38.94 18.36 38.95C17.8 36.06 17.95 27.87 17.95 24.54Z" fill="rgb(101 109 100)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="-11"><g transform="matrix(1 0 0 1 31 295)" xmlns="http://www.w3.org/2000/svg"><path d="M18 24.57C10.81 16.09 6.35 9.89 0 0.8L0.43 0C0.64 0.16 18.62 23.9 19 24.64C18.93 28.27 18.91 35.74 18.41 39C17.85 36.11 18.01 27.91 18 24.57Z" fill="rgb(221 225 218)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="outer"><g transform="matrix(1 0 0 1 0 112)" xmlns="http://www.w3.org/2000/svg"><path d="M18.56 0C20.27 1.55 13.3 15.84 12.23 18.83C-5.12 67.26 -1.24 120.32 23 165.99C22.57 166.04 21.78 165.82 21.31 165.72C19.15 162.89 14.95 152.8 13.47 149.01C-6.77 97.45 -3.49 49.61 18.56 0Z" fill="rgb(221 225 218)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="outer"><g transform="matrix(1 0 0 1 103 362)" xmlns="http://www.w3.org/2000/svg"><path d="M0 0C7.39 0.43 15.45 6.49 22.22 8.82C42.86 15.91 67.89 22.2 89.73 20.94L90 22.31L89.66 22.91C88.46 23.28 84.53 22.39 82.72 22.36C53.26 21.84 26.22 13.01 0 0Z" fill="rgb(221 225 218)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="outer"><g transform="matrix(1 0 0 1 109 0)" xmlns="http://www.w3.org/2000/svg"><path d="M83.1 0.05L84.06 0L85 1C84.82 1.38 84.64 1.75 84.45 2.13C81.04 2 74.52 2.15 71.45 2.29C46.33 3.41 24.49 9.7 1.64 19.82C1.12 20.05 0.65 19.98 0 20L0.64 18.95C27.06 6.16 53.94 1.3 83.1 0.05Z" fill="rgb(221 225 218)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="inner"><g transform="matrix(1 0 0 1 198 37)" xmlns="http://www.w3.org/2000/svg"><path d="M0 0.01C2.27 -0.1 3.41 0.85 5.68 1.05C18.94 2.21 33.36 4.06 45.97 8.39C52.1 10.49 68.42 16.18 73 20.12L72.4 21C55.58 12.29 41.31 7.39 22.5 4.12C17.48 3.24 2.44 3.94 0.39 2.49L0 0.01Z" fill="rgb(121 120 121)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="12"><g transform="matrix(1 0 0 1 66 39)" xmlns="http://www.w3.org/2000/svg"><path d="M3.24 0.58C6.01 -0.9 9.27 0.56 10.51 3.83C11.76 7.11 10.52 10.95 7.75 12.43C4.99 13.9 1.73 12.44 0.49 9.17C-0.76 5.9 0.47 2.05 3.24 0.58Z" fill="rgb(101 109 100)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="-16"><g transform="matrix(1 0 0 1 67 197)" xmlns="http://www.w3.org/2000/svg"><path d="M3.61 0.36C6.43 -0.76 9.56 0.79 10.63 3.85C11.71 6.9 10.34 10.33 7.56 11.56C5.72 12.38 3.62 12.04 2.07 10.69C0.51 9.33 -0.25 7.17 0.07 5.03C0.39 2.89 1.75 1.11 3.61 0.36Z" fill="rgb(170 170 172)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="21"><g transform="matrix(1 0 0 1 370 148)" xmlns="http://www.w3.org/2000/svg"><path d="M4.09 0.18C6.93 -0.57 9.86 1.05 10.74 3.85C11.63 6.65 10.15 9.65 7.4 10.66C5.49 11.36 3.36 10.96 1.85 9.61C0.33 8.27 -0.32 6.2 0.15 4.23C0.62 2.26 2.13 0.7 4.09 0.18Z" fill="rgb(101 109 100)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="-11"><g transform="matrix(1 0 0 1 279 306)" xmlns="http://www.w3.org/2000/svg"><path d="M0.73 8.36C-0.56 6.03 -0.1 3.01 1.81 1.27C3.72 -0.48 6.5 -0.41 8.35 1.41C8.87 1.94 9.29 2.57 9.58 3.28C10.46 5.49 9.94 8.06 8.29 9.64C6.64 11.23 4.25 11.45 2.38 10.19C1.71 9.73 1.14 9.1 0.73 8.36Z" fill="rgb(84 30 50)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="12"><g transform="matrix(1 0 0 1 63 320)" xmlns="http://www.w3.org/2000/svg"><path d="M0.53 0C1.11 4.84 0.98 8.92 0.93 13.77C7.44 18.99 13.88 24.21 20.58 29.19C23.79 31.57 33.68 36.12 35 38.99C31.09 39.4 3.53 18.44 0 14.26C0.02 9.16 0.02 5.09 0.53 0Z" fill="rgb(221 225 218)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="-16"><g transform="matrix(1 0 0 1 49 50)" xmlns="http://www.w3.org/2000/svg"><path d="M0 15.94C5.23 9.89 10.07 5.31 16 0C10.75 6.08 6.37 11.1 0.65 17L0 15.94Z" fill="rgb(221 225 218)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+            <g data-orbit-layer="particle" data-orbit-speed="21"><g transform="matrix(1 0 0 1 261 314)" xmlns="http://www.w3.org/2000/svg"><path d="M0 10.46C6.74 7.24 12.93 3.99 19.24 0C19.68 0.72 20.28 1.33 21 1.78C14.17 4.51 6.53 9.69 0.63 12C0.47 11.47 0.26 10.95 0 10.46Z" fill="rgb(170 170 172)" fill-opacity="1" fill-rule="nonzero" /></g></g>
+          </g>
+          <g transform="matrix(1 0 0 1 1039 431)" xmlns="http://www.w3.org/2000/svg"><g data-orbit-logo><g transform="matrix(1 0 0 1 15.016178131103516 18.18613052368164)"><path d="M10.12 0.04C16.17 -0.45 21.47 4.06 21.96 10.11C22.46 16.16 17.96 21.46 11.91 21.96C5.85 22.47 0.53 17.95 0.04 11.89C-0.46 5.83 4.06 0.52 10.12 0.04ZM12.02 20.04C17.02 19.5 20.63 15 20.08 10C19.53 5.01 15.04 1.4 10.04 1.94C5.04 2.48 1.43 6.98 1.97 11.98C2.52 16.98 7.02 20.59 12.02 20.04Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 20.004436492919922 23.135723114013672)"><path d="M5.52 0.02C8.85 -0.27 11.78 2.2 12.06 5.53C12.35 8.86 9.87 11.79 6.54 12.06C3.22 12.34 0.3 9.88 0.02 6.55C-0.26 3.23 2.2 0.31 5.52 0.02Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 0.7045822143554688 15.335691452026367)"><path d="M0.63 0C0.64 0 0.65 0 0.66 0C1.23 0.07 6.05 4.13 6.5 4.72C6.11 7.85 6.41 11.03 7.39 14.03C8.75 18.24 11.42 21.91 15.02 24.5C15.57 24.89 16.22 25.22 16.79 25.58C18.1 26.43 19.52 27.08 21.01 27.57C21.91 27.86 22.88 27.93 23.79 28.11C24.3 28.21 25.65 28.13 25.82 28.66C25.73 28.93 25.44 28.95 25.19 29C19.11 29.99 12.88 27.82 8.37 23.62C8.2 23.46 8.03 23.28 7.86 23.11C4.84 20.2 2.57 16.61 1.21 12.64C0.7 11.09 0.34 9.49 0.14 7.87C-0.08 6.09 -0.12 1.53 0.63 0Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 0.1537017822265625 38.398048400878906)"><path d="M6.86 0C7.11 -0.01 7.19 0.09 7.36 0.26C8.98 1.93 10.98 3.28 13 4.42C13.51 4.69 14.11 4.86 14.64 5.08C21.23 7.84 29.21 6.43 34.7 1.97C35.04 1.69 35.36 1.41 35.7 1.13C36.02 0.85 36.34 0.5 36.76 0.85C37.08 1.37 36.23 2.14 35.96 2.54C35.2 3.68 34.47 4.41 33.46 5.3L31.86 6.72C24.18 12.25 12.95 11.9 5.11 6.87C4.01 6.17 -0.1 2.97 0 1.81C0.3 1.41 5.84 0.26 6.86 0Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 7.914680480957031 0.9153947830200195)"><path d="M13.08 0.02C13.33 -0.07 13.49 0.2 13.49 0.41C13.46 2.72 13.59 5.18 13.45 7.47C10.15 9.82 8.03 11.81 6.03 15.41C4.89 17.47 4.75 17.97 4.15 20.21C3.15 23.79 3.34 27.53 4.29 31.1C4.69 32.61 5.01 33.75 5.79 35.15C5.99 35.5 6.42 36.3 6.21 36.67C5.66 37.02 4.95 36.15 4.62 35.76C3.62 34.33 2.53 32.93 1.85 31.32C-0.35 26.07 -0.55 20.49 1.05 15.06C1.31 14.2 1.53 13.31 1.86 12.49C3.92 7.45 8.02 2.21 13.08 0.02Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 20.535877227783203 11.904838562011719)"><path d="M9.16 0.09C14.51 -0.58 21.74 2.48 25.76 5.86C29.36 8.87 33.21 14.24 33.73 19.01C33.11 18.97 31.45 18.53 30.78 18.36C29.34 18 27.88 17.69 26.45 17.33L26.04 16.38C25.67 15.3 25.02 14.11 24.45 13.12C20.63 6.44 13.39 2.45 5.7 2.79C3.87 2.88 2.29 3.3 0.54 3.76C0.38 3.81 0.3 3.77 0.16 3.71C0.03 3.53 -0.09 3.14 0.09 3.01C0.94 2.41 2.41 1.72 3.37 1.32C5.16 0.6 7.26 0.23 9.16 0.09Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 11.776477813720703 5.415584564208984)"><path d="M22.82 0.02C25.85 -0.14 30.63 0.57 33.09 2.45C32.81 2.8 31.51 3.77 31.1 4.1L27.31 7.17C24.44 6 21.32 5.71 18.24 5.97C17.46 6.03 16.29 6.11 15.53 6.3C12.71 7.02 9.86 8.42 7.53 10.17C6.85 10.68 5.35 12.05 4.81 12.68C3.5 14.18 2.45 15.83 1.55 17.6C1.27 18.16 1.11 18.89 0.76 19.39C0.67 19.52 0.58 19.59 0.42 19.6C0.31 19.61 0.21 19.58 0.13 19.5C0.03 19.41 0.01 19.25 0 19.12C-0.03 18.54 0.19 17.88 0.31 17.32C0.45 16.68 0.53 16 0.72 15.38C1.29 13.49 3.06 10.21 4.37 8.72C5.09 7.92 5.82 7.05 6.62 6.33C7.08 5.92 7.61 5.56 8.09 5.19C8.84 4.63 9.56 4.04 10.37 3.57C10.79 3.33 11.24 3.14 11.68 2.92C13.96 1.79 16.41 0.82 18.93 0.38C20.19 0.16 21.54 0.1 22.82 0.02Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 18.224395751953125 26.69440269470215)"><path d="M3.12 23.21C4.74 22.99 6.18 22.74 7.71 22.26C16.65 19.44 22.6 10.07 21.88 0.8C21.86 0.55 21.93 0.21 22.11 0.03C22.39 -0.08 22.61 0.12 22.76 0.35C24.11 5.87 24.06 9.73 21.99 15.08C21.88 15.25 21.64 15.83 21.5 16.05C21.02 16.82 20.54 17.99 20.08 18.71C18.73 20.83 16.74 23.1 14.82 24.71C13.54 25.64 12.12 26.87 10.7 27.58C7.97 28.93 4.94 29.97 1.88 30.19C1.46 30.22 0.27 30.36 0 30.04C-0.05 29.48 2.01 25.85 2.32 25C2.41 24.75 2.99 23.45 3.12 23.21Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 33.097660064697266 16.024812698364258)"><path d="M8.05 11.03C7.66 9.46 5.63 6.05 4.57 4.78C3.96 4.03 3.21 3.37 2.52 2.7C2.23 2.42 1.95 2.12 1.63 1.88C1.19 1.53 0.36 1.18 0.06 0.72C-0.03 0.57 -0.01 0.37 0.07 0.22C0.12 0.14 0.2 0.03 0.3 0.01C0.96 -0.15 4.31 1.78 4.9 2.21C5.36 2.54 5.77 2.93 6.21 3.29C6.69 3.69 7.22 4.07 7.65 4.53C8.45 5.36 9.69 6.87 10.31 7.84C10.67 8.39 10.95 8.98 11.26 9.57C12.39 11.74 13.42 14.09 13.81 16.54C14.73 22.46 14.42 27.91 11.57 33.29C11.17 34.05 10.8 34.88 10.29 35.58C10.05 35.9 9.69 36.44 9.27 36.5C9.21 36.51 9.17 36.48 9.12 36.46C8.47 35.72 8.1 34.41 7.67 33.53C7.1 32.35 6.52 31.17 5.99 29.97L6 29.95C6.34 28.91 7.27 27.76 7.66 26.73C8.84 23.57 9.71 19.86 9.26 16.46C9.17 15.32 8.97 14.18 8.66 13.07C8.47 12.39 8.23 11.71 8.05 11.03Z" fill="rgb(255 255 255)" fill-opacity="1" fill-rule="nonzero" /></g><g transform="matrix(1 0 0 1 40.21806335449219 27.043182373046875)"><path d="M0.77 0L0.93 0.02C1.11 0.7 1.35 1.38 1.54 2.06C1.85 3.16 2.05 4.3 2.14 5.45L2.09 5.62C1.99 5.31 2.04 4.91 1.93 4.69C1.55 4.86 2.1 8.93 1.54 9.5C1.51 9.53 1.56 10.08 1.52 10.2C1.38 10.71 1.25 11.24 1.14 11.75C0.97 12.47 0.52 14.17 0.06 14.75L0 14.73C2.07 9.38 2.11 5.52 0.77 0Z" fill="rgb(45 11 33)" fill-opacity="0.01568629965186119" fill-rule="nonzero" /></g></g></g>
+        </svg>
+        <div class="content-shell journey-layout">
+          <div class="journey-heading">
+            <p class="section-label">مراحل مراجعه</p>
+            <h2 id="journey-title">پنج قدم روشن. از تماس تا نتیجه.</h2>
+            <button class="journey-motion-toggle" data-journey-motion type="button" hidden>فعال‌کردن انیمیشن</button>
+          </div>
+          <ol class="journey-steps" role="list">
+            <li class="journey-step">
+              <span class="journey-number">۱</span>
+              <div class="journey-copy">
+                <h3>تماس و نوبت‌گیری</h3>
+                <p>هماهنگی خدمت، زمان و رفت‌وبرگشت</p>
+              </div>
+            </li>
+            <li class="journey-step">
+              <span class="journey-number">۲</span>
+              <div class="journey-copy">
+                <h3>آمدن سرویس</h3>
+                <p>حرکت از خانه به تابان در روز نوبت</p>
+              </div>
+            </li>
+            <li class="journey-step">
+              <span class="journey-number">۳</span>
+              <div class="journey-copy">
+                <h3>تصویربرداری و بازگشت</h3>
+                <p>انجام خدمت و برگشت با سرویس</p>
+              </div>
+            </li>
+            <li class="journey-step">
+              <span class="journey-number">۴</span>
+              <div class="journey-copy">
+                <h3>بازبینی دوباره</h3>
+                <p>بررسی نتیجه توسط متخصص‌ها</p>
+              </div>
+            </li>
+            <li class="journey-step">
+              <span class="journey-number">۵</span>
+              <div class="journey-copy">
+                <h3>دریافت نتیجه</h3>
+                <p>زیر ۲۴ ساعت پس از تصویربرداری</p>
+              </div>
+            </li>
+          </ol>
         </div>
-        <ol class="journey-steps">
-          <li class="journey-step">
-            <span class="journey-number">۱</span>
-            <div class="journey-copy">
-              <h3>تماس و نوبت‌گیری</h3>
-              <p>هماهنگی خدمت، زمان و رفت‌وبرگشت</p>
-            </div>
-          </li>
-          <li class="journey-step">
-            <span class="journey-number">۲</span>
-            <div class="journey-copy">
-              <h3>آمدن سرویس</h3>
-              <p>حرکت از خانه به تابان در روز نوبت</p>
-            </div>
-          </li>
-          <li class="journey-step">
-            <span class="journey-number">۳</span>
-            <div class="journey-copy">
-              <h3>تصویربرداری و بازگشت</h3>
-              <p>انجام خدمت و برگشت با سرویس</p>
-            </div>
-          </li>
-          <li class="journey-step">
-            <span class="journey-number">۴</span>
-            <div class="journey-copy">
-              <h3>بازبینی دوباره</h3>
-              <p>بررسی نتیجه توسط متخصص‌ها</p>
-            </div>
-          </li>
-          <li class="journey-step">
-            <span class="journey-number">۵</span>
-            <div class="journey-copy">
-              <h3>دریافت نتیجه</h3>
-              <p>زیر ۲۴ ساعت پس از تصویربرداری</p>
-            </div>
-          </li>
-        </ol>
       </div>
     </section>
 
@@ -224,7 +258,7 @@
           </div>
         </div>
         <div class="about-visual col-lg-6">
-          <img src="../assets/img/reception.png" alt="فضای پذیرش مرکز تصویربرداری در طرح" width="696" height="568" loading="lazy">
+          <img src="../assets/img/home-reception.jpg" alt="فضای پذیرش مرکز تصویربرداری در طرح" width="696" height="568" loading="lazy">
         </div>
       </div>
     </section>
@@ -235,21 +269,21 @@
       <h2 id="guide-title">با آگاهی بیشتر، مراجعه کنید.</h2>
       <div class="journal-grid" tabindex="0" role="group" aria-label="مطالب راهنمای مراجعه">
         <article class="journal-card">
-          <img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy">
-          <p>اولین مراجعه</p>
-          <h3>پیش از اولین مراجعه چه اطلاعاتی آماده کنیم؟</h3>
-          <a href="../taban-blog/index.html">خواندن مطلب <span aria-hidden="true">←</span></a>
+          <img src="../assets/img/home-journal.png" alt="" width="400" height="242" loading="lazy">
+          <p>راهنمای دریافت نوبت</p>
+          <h3>برای نوبت ام‌آر‌آی از کجا شروع کنیم؟</h3>
+          <a href="../taban-blog-detail/index.html">خواندن مطلب <span aria-hidden="true">←</span></a>
         </article>
         <article class="journal-card">
-          <img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy">
+          <img src="../assets/img/home-journal.png" alt="" width="400" height="242" loading="lazy">
           <p>مسیر مراجعه</p>
           <h3>از پذیرش تا دریافت گزارش؛ چه سؤال‌هایی بپرسیم؟</h3>
           <a href="../taban-blog/index.html">خواندن مطلب <span aria-hidden="true">←</span></a>
         </article>
         <article class="journal-card">
-          <img src="../assets/img/journal.png" alt="" width="400" height="242" loading="lazy">
-          <p>راهنمای دریافت نوبت</p>
-          <h3>برای نوبت ام‌آر‌آی از کجا شروع کنیم؟</h3>
+          <img src="../assets/img/home-journal.png" alt="" width="400" height="242" loading="lazy">
+          <p>اولین مراجعه</p>
+          <h3>پیش از اولین مراجعه چه اطلاعاتی آماده کنیم؟</h3>
           <a href="../taban-blog/index.html">خواندن مطلب <span aria-hidden="true">←</span></a>
         </article>
       </div>
@@ -326,10 +360,10 @@
   <footer class="site-footer">
     <div class="footer-shell">
       <div class="footer-main">
-        <a class="footer-brand" href="#home">تابان</a>
+        <a class="footer-brand" href="../taban-home/index.html">تابان</a>
         <div>
           <nav aria-label="پیوندهای پایین صفحه">
-            <span class="unavailable" aria-disabled="true">خدمات</span><a href="../taban-team/index.html">تیم تابان</a><a href="../taban-about/index.html">دربارهٔ ما</a><a href="../taban-contact/index.html">تماس</a><a href="../taban-blog/index.html">بلاگ</a>
+            <a href="../taban-services/index.html">خدمات</a><a href="../taban-team/index.html">تیم تابان</a><a href="../taban-about/index.html">دربارهٔ ما</a><a href="../taban-contact/index.html">تماس</a><a href="../taban-blog/index.html">بلاگ</a>
           </nav>
           <p class="footer-tagline">تصویری روشن‌تر، برای قدم بعدی شما.</p>
           <div class="footer-addresses">
