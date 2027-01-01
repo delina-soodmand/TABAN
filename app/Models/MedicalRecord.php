@@ -24,6 +24,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $is_visible_to_patient
  * @property Carbon|null $published_at
  * @property int|null $published_by_staff_user_id
+ * @property Carbon|null $images_ready_at
+ * @property Carbon|null $report_ready_at
+ * @property Carbon|null $download_expires_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
@@ -46,7 +49,10 @@ class MedicalRecord extends Model
 		'recorded_at' => 'datetime',
 		'is_visible_to_patient' => 'bool',
 		'published_at' => 'datetime',
-		'published_by_staff_user_id' => 'int'
+		'published_by_staff_user_id' => 'int',
+		'images_ready_at' => 'datetime',
+		'report_ready_at' => 'datetime',
+		'download_expires_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -59,7 +65,10 @@ class MedicalRecord extends Model
 		'recorded_at',
 		'is_visible_to_patient',
 		'published_at',
-		'published_by_staff_user_id'
+		'published_by_staff_user_id',
+		'images_ready_at',
+		'report_ready_at',
+		'download_expires_at'
 	];
 
 	public function appointment(): \Illuminate\Database\Eloquent\Relations\BelongsTo

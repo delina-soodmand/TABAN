@@ -13,6 +13,9 @@
     $canManage = $can('patients.manage');
     $canUpload = $can('imaging_results.upload');
   @endphp
+  @if($can('appointments.create'))
+    <a href="{{ route('admin.appointments.create', ['patient_id' => $patient->id]) }}" class="btn btn-taban-primary">+ ثبت نوبت برای این بیمار</a>
+  @endif
   @if($canUpload)
     <a href="{{ route('admin.medical-records.create', ['patient_id' => $patient->id]) }}" class="btn btn-taban-primary">+ ثبت جواب برای این بیمار</a>
   @endif
@@ -56,6 +59,9 @@
           @if($patient->trashed())
             <span class="status-pill status-neutral">بایگانی‌شده</span>
           @endif
+          @if($patient->is_foreign ?? false)
+            <span class="status-pill status-accent">اتباع خارجی</span>
+          @endif
         </div>
 
         <div class="row g-3">
@@ -79,6 +85,15 @@
             <div class="text-muted small mb-1">کد ملی</div>
             <div dir="ltr">{{ $patient->national_code ?: '—' }}</div>
           </div>
+          @if($patient->is_foreign ?? false)
+            <div class="col-6">
+              <div class="text-muted small mb-1">شماره پاسپورت</div>
+              <div dir="ltr" class="fw-bold">
+                {{ $patient->passport_number ?: '—' }}
+                <span class="status-pill status-accent ms-1">اتباع خارجی</span>
+              </div>
+            </div>
+          @endif
           <div class="col-6">
             <div class="text-muted small mb-1">تلفن ثابت</div>
             <div dir="ltr">{{ $patient->landline ?: '—' }}</div>

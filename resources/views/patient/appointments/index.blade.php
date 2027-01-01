@@ -2,14 +2,17 @@
 
 @section('title', 'نوبت‌های من')
 @section('page_title', 'نوبت‌های من')
-@section('page_subtitle', 'نوبت‌های پیش‌رو و گذشته، کد نسخه/ارجاع و لغو نوبت طبق قوانین کلینیک')
-
+@section('page_subtitle', 'نوبت‌های پیش‌رو و گذشته، کد نسخه/ارجاع و اطلاعات هماهنگی با پذیرش')
 @section('page_actions')
   <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
-     class="btn-p btn-p-accent btn-p-sm">＋ رزرو نوبت آنلاین (۲۰٪ تخفیف)</a>
+     class="btn-p btn-p-accent btn-p-sm">{{ (($showPrices ?? false) && !($depositOnly ?? false)) ? '＋ رزرو نوبت آنلاین (۲۰٪ تخفیف)' : '＋ رزرو نوبت آنلاین' }}</a>
 @endsection
 
 @php
+  $allowCancellation = $allowCancellation ?? \App\Support\ClinicSettings::allowPatientCancellation();
+  $clinicPhone = \App\Support\ClinicSettings::clinicPhonePersian();
+  $clinicPhoneTel = \App\Support\ClinicSettings::clinicPhoneTel();
+  $showDiscount = ($showPrices ?? false) && ! ($depositOnly ?? false);
   // ---------------------------------------------------------------------
   // Placeholder data — replace with:
   //   $upcomingAppointments, $pastAppointments, $cancellationPolicy
@@ -88,12 +91,17 @@
 @endphp
 
 @section('content')
-  {{-- Cancellation rule info --}}
+  {{-- Cancellation / reception contact info --}}
   <div class="policy-box mb-3">
-    <span aria-hidden="true">↩️</span>
+    <span aria-hidden="true">{{ $allowCancellation ? '↩️' : 'ℹ️' }}</span>
     <div>
-      <strong>قانون لغو نوبت:</strong> {{ $policyText }}
-      نوبت‌هایی که وضعیت «در انتظار تماس پذیرش» دارند هنوز نهایی نشده‌اند و لغو آن‌ها رایگان است.
+      @if($allowCancellation)
+        <strong>قانون لغو نوبت:</strong> {{ $policyText }}
+        نوبت‌هایی که وضعیت «در انتظار تماس پذیرش» دارند هنوز نهایی نشده‌اند و لغو آن‌ها رایگان است.
+      @else
+        <strong>لغو آنلاین نوبت فعال نیست:</strong> {{ $policyText }}
+        <div class="mt-1"><a href="tel:{{ $clinicPhoneTel }}" dir="ltr">{{ $clinicPhone }}</a></div>
+      @endif
     </div>
   </div>
 
@@ -154,7 +162,11 @@
               <div>
                 <div class="callout-title">در انتظار تماس پذیرش</div>
                 این درخواست ثبت شده اما هنوز نهایی نیست. پذیرش تابان در ساعات کاری برای تأیید جزئیات و آمادگی اسکن با شما تماس می‌گیرد.
-                لازم نیست منتظر بمانید؛ اگر منصرف شدید می‌توانید همین حالا لغو کنید.
+                @if($allowCancellation)
+                  لازم نیست منتظر بمانید؛ اگر منصرف شدید می‌توانید همین حالا لغو کنید.
+                @else
+                  اگر منصرف شدید، برای هماهنگی با پذیرش کلینیک به شماره <a href="tel:{{ $clinicPhoneTel }}" dir="ltr">{{ $clinicPhone }}</a> تماس بگیرید.
+                @endif
               </div>
             </div>
           @endif
@@ -177,7 +189,7 @@
             <a href="{{ Route::has('patient.records.index') ? route('patient.records.index') : '#' }}"
                class="btn-p btn-p-sm btn-p-soft">🩻 جواب‌ها</a>
 
-            @if($appointment->can_cancel ?? false)
+            @if($allowCancellation && ($appointment->can_cancel ?? false))
               <button type="button"
                       class="btn-p btn-p-sm btn-p-danger"
                       data-cancel-trigger
@@ -189,6 +201,8 @@
                       aria-controls="cancelModal">
                 لغو نوبت
               </button>
+            @elseif(! $allowCancellation)
+              <span class="status-pill status-neutral">لغو آنلاین غیرفعال — تماس با پذیرش: <a href="tel:{{ $clinicPhoneTel }}" dir="ltr">{{ $clinicPhone }}</a></span>
             @endif
           </div>
         </article>
@@ -196,7 +210,13 @@
         <div class="empty-state">
           <div class="empty-state-icon" aria-hidden="true">📅</div>
           <div class="fw-bold mb-2">نوبت پیش‌رویی ندارید</div>
-          <div class="mb-3">همین حالا نوبت‌تان را آنلاین رزرو کنید و از ۲۰٪ تخفیف بهره‌مند شوید.</div>
+          <div class="mb-3">
+            @if($showDiscount)
+              همین حالا نوبت‌تان را آنلاین رزرو کنید و از ۲۰٪ تخفیف بهره‌مند شوید.
+            @else
+              همین حالا نوبت‌تان را آنلاین رزرو کنید؛ پرداخت آنلاین به‌صورت بیعانهٔ رزرو نوبت است.
+            @endif
+          </div>
           <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
              class="btn-p btn-p-primary">رزرو نوبت آنلاین</a>
         </div>
@@ -244,6 +264,7 @@
 @endsection
 
 @push('modals')
+  @if($allowCancellation)
   {{-- Cancellation confirmation modal (bottom sheet on mobile) --}}
   <div class="p-modal" id="cancelModal" role="dialog" aria-modal="true" aria-labelledby="cancelModalTitle" hidden>
     <button type="button" class="p-modal-backdrop" data-modal-backdrop aria-label="بستن پنجره"></button>
@@ -292,4 +313,5 @@
       </form>
     </div>
   </div>
+  @endif
 @endpush

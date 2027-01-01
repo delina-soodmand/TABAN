@@ -2,12 +2,18 @@
 
 @section('title', 'رزرو نوبت آنلاین')
 @section('page_title', 'رزرو نوبت آنلاین')
-@section('page_subtitle', 'چهار قدم ساده تا نوبت قطعی با تخفیف رزرو آنلاین')
+@section('page_subtitle', 'چهار قدم ساده تا ثبت نوبت آنلاین')
 
 @php
   // Controller variables:
-  //   $branches, $services, $savedInsurances, $onlineDiscountPercent, $holdMinutes, $slotDays
-  $discountPercent = (int) ($onlineDiscountPercent ?? 20);
+  //   $branches, $services, $savedInsurances, $onlineDiscountPercent, $holdMinutes, $slotDays,
+  //   $showPrices, $depositOnly
+  $showPrices = $showPrices ?? \App\Support\ClinicSettings::showServicePrices();
+  $depositOnly = $depositOnly ?? \App\Support\ClinicSettings::isDepositOnly();
+  $allowCancellation = $allowCancellation ?? \App\Support\ClinicSettings::allowPatientCancellation();
+  $clinicPhone = \App\Support\ClinicSettings::clinicPhonePersian();
+  $showDiscount = $showPrices && ! $depositOnly;
+  $discountPercent = $showDiscount ? (int) ($onlineDiscountPercent ?? 20) : 0;
   $holdMinutes = (int) ($holdMinutes ?? 15);
   $slotDays = $slotDays ?? [];
   $firstService = $services[0] ?? null;
@@ -15,11 +21,35 @@
 @endphp
 
 @section('content')
+  @if($showDiscount)
+    <div class="callout callout-info mb-3" role="note">
+      <span class="callout-icon" aria-hidden="true">🎁</span>
+      <div>
+        <div class="callout-title">تخفیف {{ $discountPercent }}٪ رزرو آنلاین به‌صورت خودکار اعمال می‌شود</div>
+        مبلغ تخفیف همان لحظه رزرو در فاکتور و «اسنپ‌شات» نوبت شما ثبت می‌شود؛ بنابراین اگر تعرفه‌ها یا درصد تخفیف در آینده تغییر کند، مبلغ توافق‌شده نوبت شما تغییر نمی‌کند.
+      </div>
+    </div>
+  @else
+    <div class="callout callout-info mb-3" role="note">
+      <span class="callout-icon" aria-hidden="true">💳</span>
+      <div>
+        <div class="callout-title">پرداخت آنلاین به‌صورت «بیعانهٔ رزرو نوبت» است</div>
+        @if($depositOnly)
+          مبلغی که هنگام رزرو آنلاین پرداخت می‌کنید همان بیعانهٔ ثابت هر خدمت است و هزینهٔ نهایی خدمت (بسته به بیمه و نوع خدمت) در پذیرش کلینیک محاسبه می‌شود.
+        @else
+          هزینهٔ نهایی بسته به بیمه و نوع خدمت در پذیرش کلینیک محاسبه می‌شود.
+        @endif
+        قبل از قطعی شدن نوبت، پذیرش کلینیک برای راهنمایی و تأیید با شما تماس می‌گیرد.
+      </div>
+    </div>
+  @endif
+
   <div class="callout callout-info mb-3" role="note">
-    <span class="callout-icon" aria-hidden="true">🎁</span>
+    <span class="callout-icon" aria-hidden="true">📞</span>
     <div>
-      <div class="callout-title">تخفیف {{ $discountPercent }}٪ رزرو آنلاین به‌صورت خودکار اعمال می‌شود</div>
-      مبلغ تخفیف همان لحظه رزرو در فاکتور و «اسنپ‌شات» نوبت شما ثبت می‌شود؛ بنابراین اگر تعرفه‌ها یا درصد تخفیف در آینده تغییر کند، مبلغ توافق‌شده نوبت شما تغییر نمی‌کند.
+      <div class="callout-title">قبل از قطعی شدن نوبت با شما تماس می‌گیریم</div>
+      پس از ثبت درخواست، پذیرش کلینیک برای راهنمایی و تأیید مشخصات با شما تماس می‌گیرد.
+      فرم اطلاعات تکمیلی (وزن، پلاتین، بارداری و…) به‌صورت حضوری در پذیرش تکمیل می‌شود.
     </div>
   </div>
 
@@ -70,7 +100,13 @@
          ============================================================ --}}
     <section class="p-card wizard-panel" data-step="1" aria-labelledby="wizardTitle1">
       <h2 class="wizard-panel-title" id="wizardTitle1" tabindex="-1">۱. شعبه و خدمت را انتخاب کنید</h2>
-      <p class="wizard-panel-sub">خدمت مورد نظر را برگزینید؛ قیمت با تخفیف آنلاین همان‌جا نمایش داده می‌شود.</p>
+      <p class="wizard-panel-sub">
+        @if($showDiscount)
+          خدمت مورد نظر را برگزینید؛ قیمت با تخفیف آنلاین همان‌جا نمایش داده می‌شود.
+        @else
+          خدمت مورد نظر را برگزینید؛ مبلغ قابل پرداخت امروز به‌صورت «بیعانهٔ رزرو نوبت» نمایش داده می‌شود.
+        @endif
+      </p>
 
       <div class="field">
         <label class="form-label" for="branchId">شعبه</label>
@@ -92,9 +128,15 @@
                      class="choice-input"
                      data-service-choice
                      data-service-name="{{ $service->name }}"
+                     @if($showPrices)
                      data-price-original="{{ $service->price_original_label }}"
                      data-price-discounted="{{ $service->price_discounted_label }}"
                      data-price-saving="{{ $service->price_saving_label }}"
+                     @else
+                     data-price-original="{{ $service->deposit_label }}"
+                     data-price-discounted="{{ $service->deposit_label }}"
+                     data-price-saving=""
+                     @endif
                      @checked($index === 0)
                      required>
               <span class="choice-body">
@@ -104,25 +146,39 @@
                   <span class="choice-desc">{{ $service->description }}</span>
                 </span>
                 <span class="choice-price">
-                  <span class="price-old">{{ $service->price_original_label }}</span>
-                  <span class="price-new">{{ $service->price_discounted_label }}</span>
+                  @if($showPrices)
+                    @if(!empty($service->price_saving_label))
+                      <span class="price-old">{{ $service->price_original_label }}</span>
+                    @endif
+                    <span class="price-new">{{ $service->price_discounted_label }}</span>
+                  @else
+                    <span class="price-new">بیعانه: {{ $service->deposit_label }}</span>
+                  @endif
                 </span>
               </span>
             </label>
           @endforeach
         </div>
         <p class="form-hint">
-          قیمت‌ها نهایی و شامل تخفیف {{ $discountPercent }}٪ رزرو آنلاین هستند. خدماتی که نیاز به تماس پذیرش دارند با وضعیت «در انتظار تماس پذیرش» ثبت می‌شوند و در آن مرحله پرداخت آنلاین انجام نمی‌شود.
+          @if($showDiscount)
+            قیمت‌ها نهایی و شامل تخفیف {{ $discountPercent }}٪ رزرو آنلاین هستند. خدماتی که نیاز به تماس پذیرش دارند با وضعیت «در انتظار تماس پذیرش» ثبت می‌شوند و در آن مرحله پرداخت آنلاین انجام نمی‌شود.
+          @elseif($depositOnly)
+            مبلغ نمایش‌داده‌شده «بیعانهٔ رزرو نوبت» است؛ هزینهٔ نهایی بسته به بیمه و نوع خدمت در پذیرش کلینیک محاسبه می‌شود. خدماتی که نیاز به تماس پذیرش دارند با وضعیت «در انتظار تماس پذیرش» ثبت می‌شوند و در آن مرحله پرداخت آنلاین انجام نمی‌شود.
+          @else
+            هزینهٔ نهایی بسته به بیمه و نوع خدمت در پذیرش کلینیک محاسبه می‌شود.
+          @endif
         </p>
       </div>
 
-      <div class="callout callout-success">
-        <span class="callout-icon" aria-hidden="true">🏷️</span>
-        <div>
-          <div class="callout-title">پیش‌نمایش تخفیف شما</div>
-          با انتخاب خدمت در بالا، مبلغ اصلی و مبلغ پس از تخفیف {{ $discountPercent }}٪ در خلاصه پرداخت (قدم ۴) به‌روز می‌شود.
+      @if($showDiscount)
+        <div class="callout callout-success">
+          <span class="callout-icon" aria-hidden="true">🏷️</span>
+          <div>
+            <div class="callout-title">پیش‌نمایش تخفیف شما</div>
+            با انتخاب خدمت در بالا، مبلغ اصلی و مبلغ پس از تخفیف {{ $discountPercent }}٪ در خلاصه پرداخت (قدم ۴) به‌روز می‌شود.
+          </div>
         </div>
-      </div>
+      @endif
 
       <div class="wizard-nav">
         <button type="button" class="btn-p btn-p-primary" data-wizard-next>
@@ -266,7 +322,7 @@
       </div>
 
       <div class="field">
-        <label class="form-label" for="referralTrackingCode">کد رهگیری نسخه الکترونیک / ارجاع (اختیاری)</label>
+        <label class="form-label" for="referralTrackingCode">کد رهگیری نسخه الکترونیک / ارجاع (برای بیمه اجباری)</label>
         <input type="text"
                class="form-control"
                id="referralTrackingCode"
@@ -275,8 +331,9 @@
                dir="ltr"
                inputmode="latin"
                maxlength="64"
+               data-referral-code
                placeholder="مثال: RX-774291">
-        <p class="form-hint">اگر پزشک شما نسخه الکترونیک صادر کرده، کد رهگیری را وارد کنید تا سریع‌تر یافت شود.</p>
+        <p class="form-hint">اگر پزشک شما نسخه الکترونیک صادر کرده، کد رهگیری را وارد کنید. برای رزرو بیمه‌ای، کد رهگیری یا تصویر نسخه اجباری است؛ برای رزرو آزاد (بدون بیمه) اختیاری است.</p>
       </div>
 
       <div class="field">
@@ -285,11 +342,11 @@
       </div>
 
       <div class="field">
-        <label class="form-label" for="referralFile">بارگذاری تصویر نسخه / برگه ارجاع (اختیاری)</label>
+        <label class="form-label" for="referralFile">بارگذاری تصویر نسخه / برگه ارجاع (برای بیمه اجباری)</label>
         <label class="file-drop" for="referralFile">
           <span class="file-drop-icon" aria-hidden="true">📄</span>
           <span style="flex: 1; min-width: 0;">
-            <input type="file" id="referralFile" name="referral_file" accept=".pdf,.jpg,.jpeg,.png">
+            <input type="file" id="referralFile" name="referral_file" accept=".pdf,.jpg,.jpeg,.png" data-referral-file>
             <span class="form-hint" style="display:block;">فرمت PDF یا JPG/PNG، حداکثر ۵ مگابایت</span>
           </span>
         </label>
@@ -298,16 +355,28 @@
 
       <div class="field">
         <label class="form-label" for="patientInsuranceId">بیمه مورد استفاده برای این نوبت</label>
-        <select name="patient_insurance_id" id="patientInsuranceId" class="form-select">
+        <select name="patient_insurance_id" id="patientInsuranceId" class="form-select" data-insurance-select>
+          <option value="">بدون بیمه — پرداخت آزاد (نیاز به نسخه ندارید)</option>
           @foreach($savedInsurances as $insurance)
-            <option value="{{ $insurance->id }}">{{ $insurance->label }}</option>
+            <option value="{{ $insurance->id }}" @selected(old('patient_insurance_id') === (string) $insurance->id)>{{ $insurance->label }}</option>
           @endforeach
-          <option value="">بدون بیمه — پرداخت آزاد</option>
         </select>
         <p class="form-hint">
-          سهم بیمه پس از تأیید پذیرش نهایی می‌شود. تخفیف {{ $discountPercent }}٪ رزرو آنلاین مستقل از بیمه روی تعرفه خدمت اعمال می‌شود.
+          برای استفاده از بیمه، کد رهگیری نسخهٔ الکترونیک یا تصویر نسخه اجباری است.
+          سهم بیمه پس از تأیید پذیرش نهایی می‌شود.
+          @if($showDiscount)
+            تخفیف {{ $discountPercent }}٪ رزرو آنلاین مستقل از بیمه روی تعرفه خدمت اعمال می‌شود.
+          @endif
           اطلاعات بیمه خود را می‌توانید در بخش «اطلاعات من و بیمه‌ها» ویرایش کنید.
         </p>
+        <div class="form-error" data-referral-required role="alert" hidden>برای استفاده از بیمه، کد رهگیری نسخهٔ الکترونیک یا تصویر نسخه اجباری است.</div>
+      </div>
+
+      <div class="callout callout-warn">
+        <span class="callout-icon" aria-hidden="true">📋</span>
+        <div>
+          فرم اطلاعات تکمیلی (وزن، پلاتین، بارداری و…) به‌صورت حضوری در پذیرش تکمیل می‌شود؛ قبل از قطعی شدن نوبت هم پذیرش کلینیک برای راهنمایی و تأیید با شما تماس می‌گیرد.
+        </div>
       </div>
 
       <div class="wizard-nav">
@@ -336,38 +405,62 @@
           <span class="summary-label-sub">زمان نوبت</span>
           <span class="val">بر اساس زمان انتخاب‌شده در مرحله ۲</span>
         </div>
-        <div class="summary-row">
-          <span>
-            مبلغ اصلی خدمت
-            <span class="summary-label-sub">تعرفه پایه بدون تخفیف</span>
-          </span>
-          <span class="val"><span class="price-old" style="display:inline; font-size:13px;" data-summary-original>{{ $firstService->price_original_label ?? '—' }}</span></span>
-        </div>
-        <div class="summary-row">
-          <span>
-            تخفیف رزرو آنلاین ({{ $discountPercent }}٪)
-            <span class="summary-label-sub">ثبت‌شده در اسنپ‌شات نوبت (discount_source = online_booking)</span>
-          </span>
-          <span class="val-discount">− <span data-summary-saving>{{ $firstService->price_saving_label ?? '—' }}</span></span>
-        </div>
-        <div class="summary-row">
-          <span>
-            مبلغ پس از تخفیف
-            <span class="summary-label-sub">مبنای پرداخت آنلاین</span>
-          </span>
-          <span class="val"><span data-summary-discounted>{{ $firstService->price_discounted_label ?? '—' }}</span></span>
-        </div>
-        <div class="summary-row">
-          <span>
-            سهم بیمه
-            <span class="summary-label-sub">پس از تأیید پذیرش در مراجعه نهایی می‌شود</span>
-          </span>
-          <span class="val text-muted" style="font-weight: 600;">—</span>
-        </div>
-        <div class="summary-row total">
-          <span>مبلغ قابل پرداخت امروز</span>
-          <span class="val" style="color: var(--accent);"><span data-summary-total>{{ $firstService->price_discounted_label ?? '—' }}</span></span>
-        </div>
+        @if($showDiscount)
+          <div class="summary-row">
+            <span>
+              مبلغ اصلی خدمت
+              <span class="summary-label-sub">تعرفه پایه بدون تخفیف</span>
+            </span>
+            <span class="val"><span class="price-old" style="display:inline; font-size:13px;" data-summary-original>{{ $firstService->price_original_label ?? '—' }}</span></span>
+          </div>
+          <div class="summary-row">
+            <span>
+              تخفیف رزرو آنلاین ({{ $discountPercent }}٪)
+              <span class="summary-label-sub">ثبت‌شده در اسنپ‌شات نوبت (discount_source = online_booking)</span>
+            </span>
+            <span class="val-discount">− <span data-summary-saving>{{ $firstService->price_saving_label ?? '—' }}</span></span>
+          </div>
+          <div class="summary-row">
+            <span>
+              مبلغ پس از تخفیف
+              <span class="summary-label-sub">مبنای پرداخت آنلاین</span>
+            </span>
+            <span class="val"><span data-summary-discounted>{{ $firstService->price_discounted_label ?? '—' }}</span></span>
+          </div>
+          <div class="summary-row">
+            <span>
+              سهم بیمه
+              <span class="summary-label-sub">پس از تأیید پذیرش در مراجعه نهایی می‌شود</span>
+            </span>
+            <span class="val text-muted" style="font-weight: 600;">—</span>
+          </div>
+          <div class="summary-row total">
+            <span>مبلغ قابل پرداخت امروز</span>
+            <span class="val" style="color: var(--accent);"><span data-summary-total>{{ $firstService->price_discounted_label ?? '—' }}</span></span>
+          </div>
+        @else
+          <div class="summary-row">
+            <span>
+              بیعانهٔ رزرو نوبت
+              <span class="summary-label-sub">مبلغ قابل پرداخت آنلاین برای قطعی‌کردن نوبت</span>
+            </span>
+            <span class="val"><span data-summary-discounted>{{ $firstService->deposit_label ?? '—' }}</span></span>
+          </div>
+          <div class="summary-row">
+            <span>
+              هزینهٔ نهایی خدمت
+              <span class="summary-label-sub">بسته به بیمه و نوع خدمت در پذیرش کلینیک محاسبه می‌شود</span>
+            </span>
+            <span class="val text-muted" style="font-weight: 600;">در پذیرش محاسبه می‌شود</span>
+          </div>
+          <div class="summary-row total">
+            <span>بیعانهٔ قابل پرداخت امروز</span>
+            <span class="val" style="color: var(--accent);"><span data-summary-total>{{ $firstService->deposit_label ?? '—' }}</span></span>
+          </div>
+          <div class="small text-muted mt-2">
+            هزینهٔ نهایی بسته به بیمه و نوع خدمت در پذیرش کلینیک محاسبه می‌شود.
+          </div>
+        @endif
       </div>
 
       <div class="callout callout-info mb-3">
@@ -383,8 +476,12 @@
         <label class="check-row" for="bookingTerms">
           <input type="checkbox" id="bookingTerms" name="terms" value="1" required>
           <span>
-            <strong>قوانین لغو نوبت</strong> (لغو رایگان تا ۲۴ ساعت قبل از نوبت و استرداد کامل مبلغ) و همچنین صحت اطلاعات ایمنی و بیمه‌ای را
-            بررسی کردم و می‌پذیرم.
+            @if($allowCancellation)
+              <strong>قوانین لغو نوبت</strong> (لغو رایگان تا ۲۴ ساعت قبل از نوبت و استرداد کامل مبلغ) و همچنین صحت اطلاعات ایمنی و بیمه‌ای را
+              بررسی کردم و می‌پذیرم.
+            @else
+              <strong>قوانین کلینیک</strong> (لغو نوبت تنها از طریق تماس با پذیرش کلینیک انجام می‌شود) و همچنین صحت اطلاعات ایمنی و بیمه‌ای را بررسی کردم و می‌پذیرم.
+            @endif
           </span>
         </label>
       </div>
@@ -419,11 +516,36 @@
         }
       }
 
+      // Real clinic rule: referral prescription is mandatory ONLY when the patient
+      // selects insurance.
+      var insuranceSelect = form.querySelector('[data-insurance-select]');
+      var referralCode = form.querySelector('[data-referral-code]');
+      var referralFile = form.querySelector('[data-referral-file]');
+      var referralError = form.querySelector('[data-referral-required]');
+
+      if (insuranceSelect) {
+        insuranceSelect.addEventListener('change', function () {
+          if (referralError) referralError.hidden = true;
+        });
+      }
+
       // Rapid double-click / double-submit protection: lock the submit button as
       // soon as a real submit starts (the preview action="#" is left untouched).
       form.addEventListener('submit', function (e) {
         var action = form.getAttribute('action');
         if (! action || action === '#') return;
+
+        if (insuranceSelect && (insuranceSelect.value || '') !== '') {
+          var hasCode = referralCode && referralCode.value.trim() !== '';
+          var hasFile = referralFile && referralFile.files && referralFile.files.length > 0;
+
+          if (! hasCode && ! hasFile) {
+            e.preventDefault();
+            if (referralError) referralError.hidden = false;
+            if (referralCode) referralCode.focus();
+            return;
+          }
+        }
 
         if (submitting) {
           e.preventDefault();

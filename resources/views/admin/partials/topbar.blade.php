@@ -18,13 +18,17 @@
     <button type="button"
             class="btn btn-taban-soft d-lg-none px-2 py-1"
             data-sidebar-toggle
+            aria-controls="admin-sidebar"
+            aria-expanded="false"
             aria-label="باز و بسته کردن منو">
       ☰
     </button>
 
-    <form action="{{ Route::has('admin.search') ? route('admin.search') : '#' }}" method="GET" class="topbar-search d-none d-md-block">
+    <form action="{{ Route::has('admin.search') ? route('admin.search') : '#' }}" method="GET" class="topbar-search d-none d-md-block" role="search" aria-label="جستجوی پنل">
       <input type="search"
              name="q"
+             aria-label="جستجوی سراسری"
+             maxlength="100"
              value="{{ request('q') }}"
              placeholder="جستجو با کد نوبت، نام بیمار یا کد ملی...">
     </form>

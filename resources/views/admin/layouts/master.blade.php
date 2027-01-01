@@ -9,9 +9,11 @@
   {{-- Reuse existing TABAN Bootstrap RTL + custom Admin CSS --}}
   <link rel="stylesheet" href="{{ asset('frontend/assets/bootstrap/bootstrap.rtl.min.css') }}">
   <link rel="stylesheet" href="{{ asset('admin/css/admin.css') }}">
+  <link rel="stylesheet" href="{{ asset('admin/css/jalali-picker.css') }}">
   @stack('styles')
 </head>
 <body class="taban-admin">
+  <a class="admin-skip" href="#admin-content">رفتن به محتوای اصلی</a>
   <div class="admin-shell">
     {{-- Sidebar --}}
     @include('admin.partials.sidebar')
@@ -23,7 +25,14 @@
       @include('admin.partials.topbar')
 
       {{-- Page Body --}}
-      <main class="admin-content">
+      <main class="admin-content" id="admin-content" tabindex="-1">
+        {{-- Optional breadcrumb hook (pages may define a 'breadcrumb' section) --}}
+        @hasSection('breadcrumb')
+          <nav class="admin-breadcrumb" aria-label="مسیر صفحه">
+            @yield('breadcrumb')
+          </nav>
+        @endif
+
         {{-- Optional Page Header --}}
         @hasSection('page_title')
           <div class="page-header">
@@ -55,7 +64,8 @@
 
   @stack('modals')
 
-  {{-- Bootstrap JS (optional CDN or local bundle if added later) + TABAN admin helper --}}
+  {{-- Offline Jalali date picker (available on every admin page) + TABAN admin helper --}}
+  <script src="{{ asset('admin/js/jalali-picker.js') }}"></script>
   <script src="{{ asset('admin/js/admin.js') }}"></script>
   @stack('scripts')
 </body>

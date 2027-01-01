@@ -12,16 +12,19 @@ use App\Models\AuditLog;
 use App\Models\CancellationPolicy;
 use App\Models\ClinicBranch;
 use App\Models\Discount;
-use App\Models\DiscountRedemption;
 use App\Models\FormQuestion;
 use App\Models\FormTemplate;
 use App\Models\Patient;
 use App\Models\PatientInsurance;
 use App\Models\Payment;
 use App\Models\Service;
+use App\Services\Booking\AppointmentCancellationService;
+use App\Services\Booking\BookingDomainException;
+use App\Services\Booking\BookingLockHelper;
 use App\Services\Booking\OnlineDiscountCalculator;
 use App\Services\Booking\SlotAvailability;
 use App\Support\BookingCode;
+use App\Support\ClinicSettings;
 use App\Support\JalaliDate;
 use App\Support\Money;
 use App\Support\PersianDigits;
@@ -54,6 +57,8 @@ class AppointmentBookingController extends Controller
     public function __construct(
         private readonly SlotAvailability $availability,
         private readonly OnlineDiscountCalculator $discounts,
+        private readonly BookingLockHelper $locks,
+        private readonly AppointmentCancellationService $cancellations,
     ) {
     }
 
@@ -74,11 +79,16 @@ class AppointmentBookingController extends Controller
             ->orderBy('name')
             ->get();
 
-        $services = $serviceModels->map(function (Service $service): object {
-            $percent = $this->availability->onlineDiscountPercent($service);
+        $showPrices = ClinicSettings::showServicePrices();
+        $depositOnly = ClinicSettings::isDepositOnly();
+        $displayDiscount = $showPrices && ! $depositOnly;
+
+        $services = $serviceModels->map(function (Service $service) use ($showPrices, $depositOnly, $displayDiscount): object {
+            $percent = $displayDiscount ? $this->availability->onlineDiscountPercent($service) : 0.0;
             $base = max(0.0, (float) $service->price);
             $discount = round($base * $percent / 100);
             $final = max(0.0, $base - $discount);
+            $deposit = max(0.0, (float) $service->deposit_amount);
 
             return (object) [
                 'id' => $service->id,
@@ -86,10 +96,15 @@ class AppointmentBookingController extends Controller
                 'name' => $service->name,
                 'description' => $service->description
                     ?: ('مدت ' . Money::toPersianDigits((int) $service->duration_minutes) . ' دقیقه'),
-                'price_original_label' => Money::tomanLabel($base),
-                'price_discounted_label' => Money::tomanLabel($final),
-                'price_saving_label' => Money::tomanLabel($discount),
-                'discount_percent' => (int) round($percent),
+                // Full service price / online discount labels are ONLY filled when the
+                // clinic allows showing prices to patients; otherwise they stay null so
+                // no full tariff ever reaches the patient-facing HTML.
+                'price_original_label' => $showPrices ? Money::tomanLabel($base) : null,
+                'price_discounted_label' => $showPrices ? Money::tomanLabel($final) : null,
+                'price_saving_label' => $showPrices && $discount > 0 ? Money::tomanLabel($discount) : null,
+                'discount_percent' => $displayDiscount ? (int) round($percent) : 0,
+                'deposit_amount' => $deposit,
+                'deposit_label' => Money::tomanLabel($deposit),
                 'requires_referral' => (bool) $service->requires_referral,
                 'requires_form' => (bool) $service->requires_extra_info_form,
                 'requires_phone_call' => (bool) $service->requires_phone_call,
@@ -120,7 +135,9 @@ class AppointmentBookingController extends Controller
                 ];
             })->values();
 
-        $onlineDiscountPercent = (int) round($this->availability->onlineDiscountPercent(null));
+        $onlineDiscountPercent = $displayDiscount
+            ? (int) round($this->availability->onlineDiscountPercent(null))
+            : 0;
         $holdMinutes = $this->availability->holdMinutes();
 
         $slotDays = [];
@@ -144,6 +161,8 @@ class AppointmentBookingController extends Controller
             'onlineDiscountPercent' => $onlineDiscountPercent,
             'holdMinutes' => $holdMinutes,
             'slotDays' => $slotDays,
+            'showPrices' => $showPrices,
+            'depositOnly' => $depositOnly,
         ]);
     }
 
@@ -194,31 +213,51 @@ class AppointmentBookingController extends Controller
             return $this->holdError($request, 'selected_slot', 'زمان انتخاب‌شده معتبر نیست؛ لطفاً یک زمان آزاد انتخاب کنید.');
         }
 
-        $endsAt = $startsAt->copy()->addMinutes(max(5, (int) $service->duration_minutes));
+        $device = $this->availability->defaultDeviceFor($service, $branch);
 
-        $result = DB::transaction(function () use ($patient, $service, $branch, $startsAt, $endsAt): array {
-            // -----------------------------------------------------------------
-            // Race-condition guard: lock the patient row and the service row
-            // FIRST so two tabs / a rapid double-submit can never pass the
-            // overlap check at the same time. Same lock order as the admin
-            // controller: patient -> service -> appointments.
-            // -----------------------------------------------------------------
-            Patient::query()->whereKey($patient->id)->lockForUpdate()->first();
-            Service::query()->whereKey($service->id)->lockForUpdate()->first();
+        try {
+            $result = DB::transaction(function () use ($patient, $service, $branch, $startsAt, $device): array {
+                // -----------------------------------------------------------------
+                // Race-condition guard: canonical lock order shared by every booking
+                // flow -> patient -> service -> device -> doctor -> appointments.
+                // D-05/D-06: the helper returns the FRESHLY LOCKED models and every
+                // duration / ends_at / pricing value is computed from them.
+                // -----------------------------------------------------------------
+                $locked = $this->locks->lockBookingResources(
+                    (int) $patient->id,
+                    (int) $service->id,
+                    $device?->id,
+                    null
+                );
 
-            $error = $this->assertSlotBookable($service, $branch, $startsAt, $endsAt, null, null, null, (int) $patient->id, true);
+                /** @var Service $lockedService */
+                $lockedService = $locked['service'];
+                $lockedPatient = $locked['patient'] ?? $patient;
+                $lockedDevice = $device?->id !== null ? ($locked['devices'][$device->id] ?? null) : null;
 
-            if ($error !== null) {
-                return ['error' => $error];
-            }
+                if (! $lockedService->online_booking_enabled) {
+                    return ['error' => 'خدمت انتخاب‌شده برای رزرو آنلاین در دسترس نیست.'];
+                }
 
-            // Release this patient's own unfinished online holds so they never block themselves.
-            $this->releaseOwnPendingHolds((int) $patient->id);
+                // D-06: recompute duration/ends_at from the locked Service row.
+                $endsAt = $startsAt->copy()->addMinutes(max(5, (int) $lockedService->duration_minutes));
 
-            $appointment = $this->createPendingAppointment($patient, $service, $branch, $startsAt, $endsAt, null, null);
+                $error = $this->assertSlotBookable($lockedService, $branch, $startsAt, $endsAt, null, $lockedDevice?->id, null, (int) $patient->id, true);
 
-            return ['appointment' => $appointment];
-        });
+                if ($error !== null) {
+                    return ['error' => $error];
+                }
+
+                // Release this patient's own unfinished online holds so they never block themselves.
+                $this->releaseOwnPendingHolds((int) $patient->id);
+
+                $appointment = $this->createPendingAppointment($lockedPatient, $lockedService, $branch, $startsAt, $endsAt, null, $lockedDevice?->id, $lockedDevice);
+
+                return ['appointment' => $appointment];
+            });
+        } catch (BookingDomainException $exception) {
+            return $this->holdError($request, $exception->field(), $exception->getMessage());
+        }
 
         if (isset($result['error'])) {
             return $this->holdError($request, 'selected_slot', (string) $result['error']);
@@ -255,6 +294,16 @@ class AppointmentBookingController extends Controller
             'referral_tracking_code' => trim((string) $request->input('referral_tracking_code', '')) ?: null,
             'referring_doctor_name' => trim((string) $request->input('referring_doctor_name', '')) ?: null,
         ]);
+
+        // D-02: optional idempotency key (Idempotency-Key header or form field).
+        $idempotencyKey = trim((string) ($request->header('Idempotency-Key') ?? $request->input('idempotency_key', '')));
+        $idempotencyKey = $idempotencyKey === '' ? null : $idempotencyKey;
+
+        if ($idempotencyKey !== null && mb_strlen($idempotencyKey) > 100) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => 'کلید یکتایی درخواست حداکثر ۱۰۰ کاراکتر است.',
+            ]);
+        }
 
         $validated = $request->validate([
             'clinic_branch_id' => ['required', 'integer'],
@@ -306,8 +355,7 @@ class AppointmentBookingController extends Controller
             throw ValidationException::withMessages(['selected_slot' => 'زمان انتخاب‌شده معتبر نیست؛ لطفاً یک زمان آزاد انتخاب کنید.']);
         }
 
-        $endsAt = $startsAt->copy()->addMinutes(max(5, (int) $service->duration_minutes));
-
+        $device = $this->availability->defaultDeviceFor($service, $branch);
         $insuranceId = isset($validated['patient_insurance_id']) ? (int) $validated['patient_insurance_id'] : null;
 
         if ($insuranceId !== null) {
@@ -321,10 +369,38 @@ class AppointmentBookingController extends Controller
             }
         }
 
+        // D-02: fast-path replay BEFORE touching the disk (no duplicate upload,
+        // no releaseOwnPendingHolds() cancelling the appointment just created).
+        if ($idempotencyKey !== null) {
+            $existingAppointment = Appointment::query()
+                ->where('patient_id', $patient->id)
+                ->where('idempotency_key', $idempotencyKey)
+                ->first();
+
+            if ($existingAppointment !== null) {
+                return $this->idempotentReplayResponse($existingAppointment);
+            }
+        }
+
         $referralPath = null;
         $uploadedFile = $request->file('referral_file');
+        $hasReferralFile = $uploadedFile !== null && $uploadedFile->isValid();
+        $hasReferralCode = trim((string) ($validated['referral_tracking_code'] ?? '')) !== '';
 
-        if ($uploadedFile !== null && $uploadedFile->isValid()) {
+        // Real clinic rule: a referral prescription is mandatory ONLY when the
+        // patient chooses insurance (insured booking). Free (آزاد) bookings do
+        // not need a prescription. The patient must provide either the electronic
+        // prescription tracking code OR an image/PDF of the prescription.
+        if ($insuranceId !== null && ! $hasReferralCode && ! $hasReferralFile) {
+            $referralMessage = 'برای استفاده از بیمه، کد رهگیری نسخهٔ الکترونیک یا تصویر نسخه اجباری است.';
+
+            throw ValidationException::withMessages([
+                'referral_tracking_code' => $referralMessage,
+                'referral_file' => $referralMessage,
+            ]);
+        }
+
+        if ($hasReferralFile) {
             $extension = strtolower($uploadedFile->extension() ?: 'pdf');
             $extension = in_array($extension, ['pdf', 'jpg', 'jpeg', 'png'], true) ? $extension : 'pdf';
             $fileName = (string) Str::uuid() . '.' . $extension;
@@ -338,18 +414,61 @@ class AppointmentBookingController extends Controller
                 $service,
                 $branch,
                 $startsAt,
-                $endsAt,
+                $device,
                 $insuranceId,
                 $referralPath,
-                $validated
+                $validated,
+                $idempotencyKey,
+                $request
             ): array {
-                // Lock the patient row and the service row FIRST (same order as
-                // hold() and the admin controller) so a rapid double-submit or a
-                // second tab can never slip past the overlap checks.
-                Patient::query()->whereKey($patient->id)->lockForUpdate()->first();
-                Service::query()->whereKey($service->id)->lockForUpdate()->first();
+                // D-02: re-check inside the transaction for concurrent duplicate submits.
+                if ($idempotencyKey !== null) {
+                    $existingAppointment = Appointment::query()
+                        ->where('patient_id', $patient->id)
+                        ->where('idempotency_key', $idempotencyKey)
+                        ->lockForUpdate()
+                        ->first();
 
-                $error = $this->assertSlotBookable($service, $branch, $startsAt, $endsAt, null, null, null, (int) $patient->id, true);
+                    if ($existingAppointment !== null) {
+                        $existingPayment = Payment::query()
+                            ->where('appointment_id', $existingAppointment->id)
+                            ->where('status', PaymentStatus::PENDING->value)
+                            ->latest('id')
+                            ->first();
+
+                        return [
+                            'appointment' => $existingAppointment,
+                            'payment' => $existingPayment,
+                            'replay' => true,
+                        ];
+                    }
+                }
+
+                // Canonical lock order (patient -> service -> device -> doctor ->
+                // appointment) shared with hold(), admin store() and reschedule().
+                // D-05/D-06/D-07: returns fresh locked models; throws a clean domain
+                // error if a locked resource vanished or is inactive.
+                $locked = $this->locks->lockBookingResources(
+                    (int) $patient->id,
+                    (int) $service->id,
+                    $device?->id,
+                    null
+                );
+
+                /** @var Service $lockedService */
+                $lockedService = $locked['service'];
+                $lockedPatient = $locked['patient'] ?? $patient;
+                $lockedDevice = $device?->id !== null ? ($locked['devices'][$device->id] ?? null) : null;
+
+                if (! $lockedService->online_booking_enabled) {
+                    return ['error' => 'خدمت انتخاب‌شده برای رزرو آنلاین در دسترس نیست.'];
+                }
+
+                // D-06: duration/ends_at MUST come from the freshly locked Service, not
+                // the pre-lock object (a concurrent duration edit must be respected).
+                $endsAt = $startsAt->copy()->addMinutes(max(5, (int) $lockedService->duration_minutes));
+
+                $error = $this->assertSlotBookable($lockedService, $branch, $startsAt, $endsAt, null, $lockedDevice?->id, null, (int) $patient->id, true);
 
                 if ($error !== null) {
                     return ['error' => $error];
@@ -357,12 +476,13 @@ class AppointmentBookingController extends Controller
 
                 $this->releaseOwnPendingHolds((int) $patient->id);
 
-                $appointment = $this->createPendingAppointment($patient, $service, $branch, $startsAt, $endsAt, null, null);
+                $appointment = $this->createPendingAppointment($lockedPatient, $lockedService, $branch, $startsAt, $endsAt, null, $lockedDevice?->id, $lockedDevice);
 
                 $appointment->patient_insurance_id = $insuranceId;
                 $appointment->referral_tracking_code = $validated['referral_tracking_code'] ?? null;
                 $appointment->referring_doctor_name = $validated['referring_doctor_name'] ?? null;
                 $appointment->referral_file_path = $referralPath;
+                $appointment->idempotency_key = $idempotencyKey;
                 $appointment->save();
 
                 $this->storeSafetyAnswers($appointment, [
@@ -371,12 +491,34 @@ class AppointmentBookingController extends Controller
                     'safety_contrast' => (string) $validated['safety_contrast'],
                 ]);
 
-                if ($service->requires_phone_call) {
+                // D-01: the booking audit log is written INSIDE the same DB transaction
+                // so a committed appointment can never exist without its audit trail
+                // (and a rolled-back booking leaves no phantom audit row).
+                $auditNewValues = [
+                    'booking_code' => $appointment->booking_code,
+                    'status' => $this->appointmentStatusValue($appointment),
+                    'service_id' => $appointment->service_id,
+                    'clinic_branch_id' => $appointment->clinic_branch_id,
+                    'starts_at' => $appointment->starts_at?->toDateTimeString(),
+                    'service_price_snapshot' => (float) $appointment->service_price_snapshot,
+                    'discount_percent' => (float) $appointment->discount_percent,
+                    'discount_amount' => (float) $appointment->discount_amount,
+                    'final_price_snapshot' => (float) $appointment->final_price_snapshot,
+                    'deposit_snapshot' => (float) $appointment->deposit_snapshot,
+                    'currency' => $appointment->currency,
+                    'payment_mode' => ClinicSettings::paymentMode(),
+                    'referral_uploaded' => $referralPath !== null,
+                    'idempotency_key' => $idempotencyKey,
+                ];
+
+                if ($lockedService->requires_phone_call) {
                     $appointment->status = AppointmentStatus::AWAITING_CALL;
                     $appointment->phone_call_completed = false;
                     $appointment->hold_expires_at = null;
                     $appointment->confirmed_at = null;
                     $appointment->save();
+
+                    $auditNewValues['status'] = AppointmentStatus::AWAITING_CALL->value;
 
                     AppointmentStatusHistory::query()->create([
                         'appointment_id' => $appointment->id,
@@ -386,7 +528,9 @@ class AppointmentBookingController extends Controller
                         'note' => 'خدمت نیازمند تماس پذیرش است؛ نوبت به‌صورت در انتظار تماس ثبت شد',
                     ]);
 
-                    return ['appointment' => $appointment, 'payment' => null];
+                    $this->writeBookingAuditLog($request, $patient, $appointment, $auditNewValues);
+
+                    return ['appointment' => $appointment, 'payment' => null, 'requires_phone_call' => true];
                 }
 
                 if ((float) $appointment->final_price_snapshot <= 0.0) {
@@ -394,6 +538,8 @@ class AppointmentBookingController extends Controller
                     $appointment->confirmed_at = now();
                     $appointment->hold_expires_at = null;
                     $appointment->save();
+
+                    $auditNewValues['status'] = AppointmentStatus::CONFIRMED->value;
 
                     AppointmentStatusHistory::query()->create([
                         'appointment_id' => $appointment->id,
@@ -403,35 +549,71 @@ class AppointmentBookingController extends Controller
                         'note' => 'رزرو آنلاین با مبلغ نهایی صفر — تأیید خودکار',
                     ]);
 
-                    return ['appointment' => $appointment, 'payment' => null];
+                    $this->writeBookingAuditLog($request, $patient, $appointment, $auditNewValues);
+
+                    return ['appointment' => $appointment, 'payment' => null, 'requires_phone_call' => false];
                 }
 
-                $idempotencyKey = hash(
-                    'sha256',
-                    $appointment->id . '|' . $appointment->final_price_snapshot . '|' . $appointment->currency
-                );
-
                 $payment = Payment::query()->firstOrCreate(
-                    ['idempotency_key' => $idempotencyKey],
+                    ['idempotency_key' => hash(
+                        'sha256',
+                        $appointment->id . '|' . $appointment->final_price_snapshot . '|' . $appointment->currency
+                    )],
                     [
                         'appointment_id' => $appointment->id,
                         'gateway' => (string) config('payment.default_gateway', 'zarinpal'),
                         'amount' => (float) $appointment->final_price_snapshot,
                         'currency' => 'IRR',
-                        'type' => 'full',
+                        'type' => ClinicSettings::isDepositOnly() ? 'deposit' : 'full',
                         'payment_method' => 'gateway',
                         'status' => PaymentStatus::PENDING->value,
                     ]
                 );
 
-                return ['appointment' => $appointment, 'payment' => $payment];
+                $this->writeBookingAuditLog($request, $patient, $appointment, $auditNewValues);
+
+                return ['appointment' => $appointment, 'payment' => $payment, 'requires_phone_call' => false];
             });
+        } catch (BookingDomainException $exception) {
+            if ($referralPath !== null) {
+                Storage::disk('private')->delete($referralPath);
+            }
+
+            throw ValidationException::withMessages([$exception->field() => $exception->getMessage()]);
         } catch (Throwable $exception) {
+            // D-02 concurrency race: another identical request won the UNIQUE
+            // idempotency_key constraint -> return the already-created appointment.
+            if ($idempotencyKey !== null && $exception instanceof \Illuminate\Database\QueryException) {
+                $existingAppointment = Appointment::query()
+                    ->where('patient_id', $patient->id)
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->first();
+
+                if ($existingAppointment !== null) {
+                    if ($referralPath !== null) {
+                        Storage::disk('private')->delete($referralPath);
+                    }
+
+                    return $this->idempotentReplayResponse($existingAppointment);
+                }
+            }
+
             if ($referralPath !== null) {
                 Storage::disk('private')->delete($referralPath);
             }
 
             throw $exception;
+        }
+
+        /** @var Appointment $appointment */
+        $appointment = $result['appointment'];
+
+        if (($result['replay'] ?? false) === true) {
+            if ($referralPath !== null) {
+                Storage::disk('private')->delete($referralPath);
+            }
+
+            return $this->idempotentReplayResponse($appointment);
         }
 
         if (isset($result['error'])) {
@@ -442,36 +624,10 @@ class AppointmentBookingController extends Controller
             return back()->withInput()->with('error', (string) $result['error']);
         }
 
-        /** @var Appointment $appointment */
-        $appointment = $result['appointment'];
         /** @var Payment|null $payment */
         $payment = $result['payment'] ?? null;
 
-        AuditLog::query()->create([
-            'staff_user_id' => null,
-            'patient_id' => $patient->id,
-            'action' => 'appointment.booked_online',
-            'auditable_type' => Appointment::class,
-            'auditable_id' => $appointment->id,
-            'ip_address' => $request->ip(),
-            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
-            'old_values' => null,
-            'new_values' => [
-                'booking_code' => $appointment->booking_code,
-                'status' => $this->appointmentStatusValue($appointment),
-                'service_id' => $appointment->service_id,
-                'clinic_branch_id' => $appointment->clinic_branch_id,
-                'starts_at' => $appointment->starts_at?->toDateTimeString(),
-                'service_price_snapshot' => (float) $appointment->service_price_snapshot,
-                'discount_percent' => (float) $appointment->discount_percent,
-                'discount_amount' => (float) $appointment->discount_amount,
-                'final_price_snapshot' => (float) $appointment->final_price_snapshot,
-                'currency' => $appointment->currency,
-                'referral_uploaded' => $referralPath !== null,
-            ],
-        ]);
-
-        if ($service->requires_phone_call) {
+        if (($result['requires_phone_call'] ?? false) === true) {
             return redirect()->route('patient.appointments.index')
                 ->with('success', 'درخواست نوبت شما ثبت شد. پذیرش تابان برای تأیید جزئیات و آمادگی اسکن با شما تماس می‌گیرد.');
         }
@@ -481,9 +637,61 @@ class AppointmentBookingController extends Controller
                 ->with('success', 'نوبت شما با کد ' . $appointment->booking_code . ' ثبت و تأیید شد.');
         }
 
-        return redirect()->route('patient.payments.pay', $payment->id)
+        // The pay endpoint is now POST-only (CSRF-protected form), so after
+        // booking we send the patient to the payments list where the
+        // «ادامه پرداخت» button submits the POST form.
+        return redirect()->route('patient.payments.index')
             ->with('success', 'زمان انتخابی به مدت ' . Money::toPersianDigits($this->availability->holdMinutes())
-                . ' دقیقه برای شما نگه داشته شد؛ لطفاً پرداخت را کامل کنید.');
+                . ' دقیقه برای شما نگه داشته شد؛ برای تکمیل پرداخت روی دکمه «ادامه پرداخت» بزنید.');
+    }
+
+    /**
+     * D-01: single place that writes the booking audit row (called from INSIDE
+     * the booking DB::transaction).
+     *
+     * @param  array<string, mixed>  $newValues
+     */
+    private function writeBookingAuditLog(Request $request, Patient $patient, Appointment $appointment, array $newValues): void
+    {
+        AuditLog::query()->create([
+            'staff_user_id' => null,
+            'patient_id' => $patient->id,
+            'action' => 'appointment.booked_online',
+            'auditable_type' => Appointment::class,
+            'auditable_id' => $appointment->id,
+            'ip_address' => $request->ip(),
+            'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+            'old_values' => null,
+            'new_values' => $newValues,
+        ]);
+    }
+
+    /**
+     * D-02: a duplicate submission with the same idempotency_key returns the
+     * already-created appointment instead of creating a second one.
+     */
+    private function idempotentReplayResponse(Appointment $appointment): RedirectResponse
+    {
+        $status = $this->appointmentStatusValue($appointment);
+
+        $pendingPayment = Payment::query()
+            ->where('appointment_id', $appointment->id)
+            ->where('status', PaymentStatus::PENDING->value)
+            ->latest('id')
+            ->first();
+
+        if ($status === AppointmentStatus::AWAITING_CALL->value) {
+            return redirect()->route('patient.appointments.index')
+                ->with('success', 'این درخواست قبلاً ثبت شده است (کد ' . $appointment->booking_code . '). پذیرش تابان برای تأیید جزئیات با شما تماس می‌گیرد.');
+        }
+
+        if ($pendingPayment !== null) {
+            return redirect()->route('patient.payments.index')
+                ->with('success', 'این نوبت قبلاً ثبت شده است (کد ' . $appointment->booking_code . ')؛ برای تکمیل پرداخت روی دکمه «ادامه پرداخت» بزنید.');
+        }
+
+        return redirect()->route('patient.appointments.index')
+            ->with('success', 'این نوبت قبلاً با کد ' . $appointment->booking_code . ' ثبت شده است.');
     }
 
     // ---------------------------------------------------------------------
@@ -549,13 +757,17 @@ class AppointmentBookingController extends Controller
             return 'رزرو آنلاین فقط تا ' . Money::toPersianDigits($horizonDays) . ' روز آینده امکان‌پذیر است.';
         }
 
-        $dayInfo = $this->availability->rangesFor($service, $branch, $startsAt->copy()->startOfDay());
+        $device = $deviceId !== null
+            ? \App\Models\Device::query()->whereKey($deviceId)->where('is_active', true)->first()
+            : $this->availability->defaultDeviceFor($service, $branch);
+
+        $dayInfo = $this->availability->rangesFor($service, $branch, $startsAt->copy()->startOfDay(), $doctorProfileId, $device?->id);
 
         if ($dayInfo['closed']) {
             return 'این روز تعطیل است؛ لطفاً روز دیگری را انتخاب کنید.';
         }
 
-        if (! $this->availability->isWithinWorkingHours($service, $branch, $startsAt, $endsAt)) {
+        if (! $this->availability->isWithinWorkingHours($service, $branch, $startsAt, $endsAt, $doctorProfileId, $device?->id)) {
             return 'زمان انتخاب‌شده خارج از ساعات کاری یا در بازه مسدود اعلام‌شده است؛ لطفاً زمان دیگری انتخاب کنید.';
         }
 
@@ -569,10 +781,6 @@ class AppointmentBookingController extends Controller
         ])) {
             return 'شما در همین بازه زمانی یک نوبت فعال دارید و نمی‌توانید هم‌زمان نوبت دوم ثبت کنید.';
         }
-
-        $device = $deviceId !== null
-            ? \App\Models\Device::query()->whereKey($deviceId)->where('is_active', true)->first()
-            : $this->availability->defaultDeviceFor($service, $branch);
 
         $free = $this->availability->isSlotFree($startsAt, $endsAt, [
             'branch_id' => $branch->id,
@@ -597,7 +805,9 @@ class AppointmentBookingController extends Controller
 
     /**
      * Cancels the logged-in patient's own unfinished online holds (pending,
-     * website source) with their pending payments, inside the active transaction.
+     * website source) through the central cancellation service so pending
+     * payments are cancelled, the discount quota is freed and the canonical
+     * lock order is respected.
      */
     private function releaseOwnPendingHolds(int $patientId): void
     {
@@ -605,30 +815,18 @@ class AppointmentBookingController extends Controller
             ->where('patient_id', $patientId)
             ->where('status', AppointmentStatus::PENDING->value)
             ->where('booking_source', 'website')
-            ->lockForUpdate()
             ->get();
 
         foreach ($holds as $hold) {
-            $hold->status = AppointmentStatus::CANCELLED;
-            $hold->cancelled_at = now();
-            $hold->cancellation_reason = 'hold_replaced';
-            $hold->hold_expires_at = null;
-            $hold->save();
-
-            AppointmentStatusHistory::query()->create([
-                'appointment_id' => $hold->id,
-                'old_status' => AppointmentStatus::PENDING->value,
-                'new_status' => AppointmentStatus::CANCELLED->value,
-                'changed_by_staff_user_id' => null,
+            $this->cancellations->cancel($hold, [
+                'staff_user_id' => null,
+                'reason' => 'hold_replaced',
                 'note' => 'رزرو جدید جایگزین درخواست ناتمام قبلی شد',
+                'allowed_from' => [AppointmentStatus::PENDING->value],
+                'audit_action' => 'appointment.cancelled',
+                'patient_id' => $patientId,
+                'delete_discount_redemptions' => true,
             ]);
-
-            Payment::query()
-                ->where('appointment_id', $hold->id)
-                ->where('status', PaymentStatus::PENDING->value)
-                ->update(['status' => PaymentStatus::CANCELLED->value]);
-
-            DiscountRedemption::query()->where('appointment_id', $hold->id)->delete();
         }
     }
 
@@ -643,11 +841,12 @@ class AppointmentBookingController extends Controller
         Carbon $startsAt,
         Carbon $endsAt,
         ?int $doctorProfileId,
-        ?int $deviceId
+        ?int $deviceId,
+        ?\App\Models\Device $lockedDevice = null
     ): Appointment {
-        $device = $deviceId !== null
+        $device = $lockedDevice ?? ($deviceId !== null
             ? \App\Models\Device::query()->whereKey($deviceId)->where('is_active', true)->first()
-            : $this->availability->defaultDeviceFor($service, $branch);
+            : $this->availability->defaultDeviceFor($service, $branch));
 
         $pricing = $this->discounts->calculate($service, $patient);
         $policy = CancellationPolicy::query()->where('is_active', true)->orderBy('id')->first();

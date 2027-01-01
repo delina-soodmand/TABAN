@@ -93,6 +93,97 @@
           مبالغ در دیتابیس به ریال ذخیره می‌شوند و در پنل به تومان نمایش داده می‌شوند.
         </div>
       </div>
+
+      <div class="col-12"><hr class="my-2"></div>
+
+      <div class="col-12 col-md-4">
+        <input type="hidden" name="show_service_prices_to_patients" value="0">
+        <div class="form-check mt-2">
+          <input type="checkbox"
+                 class="form-check-input"
+                 id="show_service_prices_to_patients"
+                 name="show_service_prices_to_patients"
+                 value="1"
+                 @checked((string) old('show_service_prices_to_patients', $valueOf('show_service_prices_to_patients', '0')) === '1')>
+          <label class="form-check-label fw-semibold" for="show_service_prices_to_patients">
+            نمایش قیمت کامل خدمات به بیماران
+          </label>
+        </div>
+        <div class="text-muted mt-1" style="font-size: 11.5px;">
+          خاموش (پیش‌فرض واقعی کلینیک) = بیمار فقط «بیعانهٔ رزرو نوبت» را می‌بیند و قیمت کامل خدمت، تخفیف ۲۰٪ و ریز محاسبه بیمه پنهان است.
+        </div>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <label for="payment_mode" class="form-label small text-muted mb-1">حالت پرداخت آنلاین (payment_mode)</label>
+        <select id="payment_mode" name="payment_mode" class="form-select @error('payment_mode') is-invalid @enderror">
+          @foreach($paymentModes ?? ['deposit_only' => 'فقط بیعانه', 'full_price' => 'مبلغ کامل'] as $modeValue => $modeLabel)
+            <option value="{{ $modeValue }}" @selected(old('payment_mode', $valueOf('payment_mode', 'deposit_only')) === $modeValue)>{{ $modeLabel }}</option>
+          @endforeach
+        </select>
+        @error('payment_mode')
+          <div class="text-danger small mt-1">{{ $message }}</div>
+        @enderror
+        <div class="text-muted mt-1" style="font-size: 11.5px;">
+          در حالت deposit_only بیمار آنلاین دقیقاً «بیعانه» (services.deposit_amount) را پرداخت می‌کند و تخفیف رزرو آنلاین محاسبه نمی‌شود.
+        </div>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <input type="hidden" name="allow_patient_cancellation" value="0">
+        <div class="form-check mt-2">
+          <input type="checkbox"
+                 class="form-check-input"
+                 id="allow_patient_cancellation"
+                 name="allow_patient_cancellation"
+                 value="1"
+                 @checked((string) old('allow_patient_cancellation', $valueOf('allow_patient_cancellation', '0')) === '1')>
+          <label class="form-check-label fw-semibold" for="allow_patient_cancellation">
+            امکان لغو آنلاین نوبت و استرداد وجه توسط بیمار
+          </label>
+        </div>
+        <div class="text-muted mt-1" style="font-size: 11.5px;">
+          خاموش (پیش‌فرض واقعی کلینیک) = دکمهٔ لغو آنلاین پنهان است و لغو/استرداد فقط از طریق پذیرش انجام می‌شود.
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label for="record_download_expiry_days" class="form-label small text-muted mb-1">مهلت دانلود جواب‌ها (روز)</label>
+        <input type="number"
+               id="record_download_expiry_days"
+               name="record_download_expiry_days"
+               value="{{ old('record_download_expiry_days', $valueOf('record_download_expiry_days', '7')) }}"
+               class="form-control @error('record_download_expiry_days') is-invalid @enderror"
+               dir="ltr"
+               min="1"
+               max="90"
+               required>
+        @error('record_download_expiry_days')
+          <div class="text-danger small mt-1">{{ $message }}</div>
+        @enderror
+        <div class="text-muted mt-1" style="font-size: 11.5px;">
+          مدت زمانی که بیمار پس از انتشار جواب می‌تواند فایل‌ها را دانلود کند (پیش‌فرض ۷ روز).
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label for="emergency_slots_per_day" class="form-label small text-muted mb-1">ظرفیت اورژانسی روزانه</label>
+        <input type="number"
+               id="emergency_slots_per_day"
+               name="emergency_slots_per_day"
+               value="{{ old('emergency_slots_per_day', $valueOf('emergency_slots_per_day', '2')) }}"
+               class="form-control @error('emergency_slots_per_day') is-invalid @enderror"
+               dir="ltr"
+               min="0"
+               max="100"
+               required>
+        @error('emergency_slots_per_day')
+          <div class="text-danger small mt-1">{{ $message }}</div>
+        @enderror
+        <div class="text-muted mt-1" style="font-size: 11.5px;">
+          تعداد نوبت‌های اورژانسی/فوری که پذیرش می‌تواند در روز ثبت کند (پیش‌فرض ۲).
+        </div>
+      </div>
     </div>
 
     <div class="d-flex gap-2 mt-4">

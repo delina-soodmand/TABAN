@@ -2,7 +2,19 @@
 
 @section('title', 'پرسنل، نقش‌ها و مجوزها')
 @section('page_title', 'پرسنل، نقش‌ها و مجوزها')
-@section('page_subtitle', 'مدیریت حساب‌های پرسنلی، ۷ نقش کلینیک و فعال/غیرفعال کردن حساب‌ها')
+@section('page_subtitle', 'مدیریت حساب‌های پرسنلی، افزودن پرسنل جدید، ۷ نقش کلینیک و فعال/غیرفعال کردن حساب‌ها')
+
+@section('page_actions')
+  @php
+    $viewerForActions = auth('staff')->user();
+    $canCreateStaff = isset($canManageStaff)
+      ? (bool) $canManageStaff
+      : ($viewerForActions && method_exists($viewerForActions, 'hasPermission') && $viewerForActions->hasPermission('staff.manage'));
+  @endphp
+  @if($canCreateStaff)
+    <a href="{{ route('admin.staff.create') }}" class="btn btn-taban-primary">+ افزودن پرسنل</a>
+  @endif
+@endsection
 
 @section('content')
   @php
@@ -20,6 +32,10 @@
     };
     $canManageRoles = $can('roles.manage');
     $canToggleActive = $can('staff.manage');
+    $canEditStaff = isset($canManageStaff) ? (bool) $canManageStaff : $can('staff.manage');
+    $viewerIsAdmin = isset($viewerIsAdmin)
+      ? (bool) $viewerIsAdmin
+      : ($staffUser && method_exists($staffUser, 'hasRole') && $staffUser->hasRole('admin'));
   @endphp
 
   {{-- Roles overview --}}
@@ -94,6 +110,8 @@
     @php
       $isSelf = (int) $staffMember->id === (int) $currentStaffId;
       $memberRoleNames = $staffMember->roles->pluck('name')->all();
+      $memberIsAdmin = in_array('admin', $memberRoleNames, true);
+      $isLockedForViewer = $memberIsAdmin && ! $viewerIsAdmin;
     @endphp
     <div class="surface-card mb-3">
       <div class="surface-card-header">
@@ -127,7 +145,15 @@
             <span class="status-pill status-neutral">غیرفعال</span>
           @endif
 
-          @if($canToggleActive && ! $isSelf)
+          @if($isLockedForViewer)
+            <span class="status-pill status-warn" title="این حساب دارای نقش مدیر کل است و فقط مدیر کل می‌تواند آن را تغییر دهد.">🔒 فقط مدیر کل</span>
+          @endif
+
+          @if($canEditStaff && ! $isLockedForViewer)
+            <a href="{{ route('admin.staff.edit', $staffMember) }}" class="btn btn-taban-soft btn-sm py-1 px-2">ویرایش</a>
+          @endif
+
+          @if($canToggleActive && ! $isSelf && ! $isLockedForViewer)
             <form method="POST" action="{{ route('admin.staff.toggle-active', $staffMember) }}">
               @csrf
               @method('PATCH')
@@ -143,9 +169,13 @@
         <div class="text-muted small mb-2">
           حساب خودتان را نمی‌توانید غیرفعال کنید یا نقش admin را از آن بردارید.
         </div>
+      @elseif($isLockedForViewer)
+        <div class="text-muted small mb-2">
+          این حساب دارای نقش مدیر کل است؛ ویرایش، تغییر نقش و فعال/غیرفعال‌کردن آن فقط در اختیار مدیر کل (Super Admin) است.
+        </div>
       @endif
 
-      @if($canManageRoles)
+      @if($canManageRoles && ! $isLockedForViewer)
         <details>
           <summary class="small fw-semibold" style="cursor: pointer;">ویرایش نقش‌های این پرسنل</summary>
 
@@ -155,22 +185,30 @@
 
             <div class="row g-2">
               @foreach($roles as $roleOption)
-                <div class="col-12 col-sm-6 col-lg-4">
-                  <div class="form-check">
-                    <input type="checkbox"
-                           class="form-check-input"
-                           id="role-{{ $staffMember->id }}-{{ $roleOption->name }}"
-                           name="roles[]"
-                           value="{{ $roleOption->name }}"
-                           @checked(in_array($roleOption->name, $memberRoleNames, true))>
-                    <label class="form-check-label small" for="role-{{ $staffMember->id }}-{{ $roleOption->name }}">
-                      {{ $roleOption->label }}
-                      <span class="text-muted" dir="ltr">({{ $roleOption->name }})</span>
-                    </label>
+                @if($roleOption->name !== 'admin' || $viewerIsAdmin)
+                  <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="form-check">
+                      <input type="checkbox"
+                             class="form-check-input"
+                             id="role-{{ $staffMember->id }}-{{ $roleOption->name }}"
+                             name="roles[]"
+                             value="{{ $roleOption->name }}"
+                             @checked(in_array($roleOption->name, $memberRoleNames, true))>
+                      <label class="form-check-label small" for="role-{{ $staffMember->id }}-{{ $roleOption->name }}">
+                        {{ $roleOption->label }}
+                        <span class="text-muted" dir="ltr">({{ $roleOption->name }})</span>
+                      </label>
+                    </div>
                   </div>
-                </div>
+                @endif
               @endforeach
             </div>
+
+            @if(! $viewerIsAdmin)
+              <div class="text-muted mt-2" style="font-size: 11.5px;">
+                نقش <span dir="ltr">admin</span> فقط توسط مدیر کل قابل تخصیص است و در این فهرست نمایش داده نمی‌شود.
+              </div>
+            @endif
 
             <div class="text-muted mt-2" style="font-size: 11.5px;">
               نقش <span dir="ltr">admin</span> به‌صورت خودکار همهٔ مجوزها را دارد. حداقل یک نقش باید انتخاب شود.

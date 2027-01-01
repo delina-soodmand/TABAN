@@ -35,4 +35,31 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | TABAN SMS gateway (App\Services\Sms\SmsService)
+    |--------------------------------------------------------------------------
+    | Driver: log (local/testing only), kavenegar, melipayamak, ghasedak.
+    | In production the "log" driver is rejected honestly and never pretends
+    | that an SMS was sent.
+    */
+    'sms' => [
+        'driver' => env('SMS_DRIVER', 'log'),
+        'sender' => env('SMS_FROM'),
+        'kavenegar' => [
+            'api_key' => env('KAVENEGAR_API_KEY'),
+            'sender' => env('KAVENEGAR_SENDER', env('SMS_FROM')),
+        ],
+        'melipayamak' => [
+            'username' => env('MELIPAYAMAK_USERNAME'),
+            'password' => env('MELIPAYAMAK_PASSWORD'),
+            'api_key' => env('MELIPAYAMAK_API_KEY'),
+            'sender' => env('MELIPAYAMAK_SENDER', env('SMS_FROM')),
+        ],
+        'ghasedak' => [
+            'api_key' => env('GHASEDAK_API_KEY'),
+            'sender' => env('GHASEDAK_SENDER', env('SMS_FROM')),
+        ],
+    ],
+
 ];

@@ -59,6 +59,7 @@ class PatientController extends Controller
                         ->orWhere('last_name', 'like', $like)
                         ->orWhere('phone', 'like', $like)
                         ->orWhere('national_code', 'like', $like)
+                        ->orWhere('passport_number', 'like', $like)
                         ->orWhere('patient_code', 'like', $like)
                         ->orWhere('email', 'like', $like);
                 });
@@ -208,6 +209,15 @@ class PatientController extends Controller
         $phone = PersianDigits::normalizePhone((string) $request->input('phone', ''));
         $landline = PersianDigits::normalizeLandline((string) $request->input('landline', ''));
         $nationalCode = PersianDigits::normalizeDigitsOnly((string) $request->input('national_code', ''));
+        $isForeign = $request->boolean('is_foreign');
+        $passportRaw = PersianDigits::toLatin(trim((string) $request->input('passport_number', '')));
+        $passportNumber = strtoupper(trim(preg_replace('/\s+/', '', $passportRaw) ?? $passportRaw));
+
+        // Foreign nationals have no Iranian national code; the national code is
+        // ignored/cleared when is_foreign is checked and passport_number is used.
+        if ($isForeign) {
+            $nationalCode = '';
+        }
 
         // Iranian national codes that lost their leading zero(s) are padded back to 10 digits
         // (the same convenience ir_national_id applies), so the stored value and unique rule match.
@@ -227,6 +237,8 @@ class PatientController extends Controller
             'phone' => $phone,
             'landline' => $landline === '' ? null : $landline,
             'national_code' => $nationalCode === '' ? null : $nationalCode,
+            'is_foreign' => $isForeign ? 1 : 0,
+            'passport_number' => $passportNumber === '' ? null : $passportNumber,
             'birth_date' => $birthDate === '' ? null : $birthDate,
             'patient_code' => $patientCode === '' ? null : $patientCode,
             'email' => $email === '' ? null : $email,
@@ -245,31 +257,44 @@ class PatientController extends Controller
      */
     private function validated(Request $request, ?Patient $patient = null): array
     {
+        $isForeign = $request->boolean('is_foreign');
+
         $nationalUnique = Rule::unique('patients', 'national_code');
+        $passportUnique = Rule::unique('patients', 'passport_number');
         $patientCodeUnique = Rule::unique('patients', 'patient_code');
 
         if ($patient !== null) {
             $nationalUnique->ignore($patient->id);
+            $passportUnique->ignore($patient->id);
             $patientCodeUnique->ignore($patient->id);
         }
+
+        $nationalRules = ['nullable', 'string', 'max:20'];
+
+        if (! $isForeign) {
+            // Iranian patients keep the strict 10-digit national ID rule.
+            $nationalRules[] = 'ir_national_id';
+            $nationalRules[] = function (string $attribute, mixed $value, \Closure $fail): void {
+                // The package's checksum alone accepts all-identical digits (e.g. 1111111111);
+                // such placeholder codes are never real national IDs.
+                if (is_string($value) && preg_match('/^(\d)\1{9}$/', $value) === 1) {
+                    $fail('کد ملی واردشده معتبر نیست؛ کدهای تکراری مثل ۱۱۱۱۱۱۱۱۱۱ پذیرفته نمی‌شوند.');
+                }
+            };
+        }
+
+        $nationalRules[] = $nationalUnique;
+
+        $passportRules = $isForeign
+            ? ['required', 'string', 'min:6', 'max:20', 'regex:/^[A-Z0-9-]+$/', $passportUnique]
+            : ['nullable', 'string', 'max:40', $passportUnique];
 
         $data = $request->validate([
             'first_name' => ['required', 'string', 'min:2', 'max:120', 'persian_alpha'],
             'last_name' => ['required', 'string', 'min:2', 'max:120', 'persian_alpha'],
-            'national_code' => [
-                'nullable',
-                'string',
-                'max:20',
-                'ir_national_id',
-                $nationalUnique,
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    // The package's checksum alone accepts all-identical digits (e.g. 1111111111);
-                    // such placeholder codes are never real national IDs.
-                    if (is_string($value) && preg_match('/^(\d)\1{9}$/', $value) === 1) {
-                        $fail('کد ملی واردشده معتبر نیست؛ کدهای تکراری مثل ۱۱۱۱۱۱۱۱۱۱ پذیرفته نمی‌شوند.');
-                    }
-                },
-            ],
+            'national_code' => $nationalRules,
+            'is_foreign' => ['nullable', 'boolean'],
+            'passport_number' => $passportRules,
             'patient_code' => ['nullable', 'string', 'max:32', $patientCodeUnique],
             'phone' => ['required', 'string', 'ir_mobile:zero'],
             'email' => ['nullable', 'email', 'max:190'],
@@ -305,6 +330,11 @@ class PatientController extends Controller
             'national_code.ir_national_id' => 'کد ملی واردشده معتبر نیست؛ کد ملی ۱۰ رقم است و رقم کنترلی آن باید درست باشد (مثلاً 0013542419).',
             'national_code.unique' => 'این کد ملی قبلاً برای بیمار دیگری ثبت شده است.',
             'national_code.max' => 'کد ملی حداکثر ۲۰ رقم است.',
+            'passport_number.required' => 'برای بیمار اتباع خارجی، شماره پاسپورت الزامی است.',
+            'passport_number.min' => 'شماره پاسپورت حداقل ۶ کاراکتر است.',
+            'passport_number.max' => 'شماره پاسپورت حداکثر ۲۰ کاراکتر است.',
+            'passport_number.regex' => 'شماره پاسپورت فقط می‌تواند شامل حروف انگلیسی، ارقام و خط تیره باشد (مثلاً A1234567).',
+            'passport_number.unique' => 'این شماره پاسپورت قبلاً برای پرونده دیگری ثبت شده است.',
             'patient_code.unique' => 'این شماره پرونده قبلاً ثبت شده است.',
             'patient_code.max' => 'شماره پرونده حداکثر ۳۲ کاراکتر است.',
             'email.email' => 'ایمیل وارد شده معتبر نیست.',
@@ -426,6 +456,8 @@ class PatientController extends Controller
             'first_name' => $data['first_name'],
             'last_name' => $data['last_name'],
             'national_code' => $data['national_code'] ?? null,
+            'is_foreign' => (bool) ($data['is_foreign'] ?? false),
+            'passport_number' => $data['passport_number'] ?? null,
             'patient_code' => $data['patient_code'] ?? null,
             'phone' => $data['phone'],
             'email' => $data['email'] ?? null,

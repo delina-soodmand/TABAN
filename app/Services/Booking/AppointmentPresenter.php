@@ -5,6 +5,7 @@ namespace App\Services\Booking;
 use App\Models\Appointment;
 use App\Models\CancellationPolicy;
 use App\Models\Service;
+use App\Support\ClinicSettings;
 use App\Support\JalaliDate;
 use App\Support\Money;
 use Carbon\Carbon;
@@ -154,6 +155,12 @@ class AppointmentPresenter
 
     private function canCancel(Appointment $appointment, string $status, int $deadlineHours): bool
     {
+        // Real clinic rule: online cancellation/refund is disabled for patients;
+        // they must call reception (allow_patient_cancellation = false by default).
+        if (! ClinicSettings::allowPatientCancellation()) {
+            return false;
+        }
+
         if (! in_array($status, ['pending', 'awaiting_call', 'confirmed'], true)) {
             return false;
         }
@@ -175,6 +182,11 @@ class AppointmentPresenter
 
     private function cancelPolicyText(Appointment $appointment, string $status, int $deadlineHours): string
     {
+        if (! ClinicSettings::allowPatientCancellation()) {
+            return 'لغو نوبت و استرداد وجه به‌صورت آنلاین فعال نیست؛ برای هماهنگی با پذیرش کلینیک به شماره '
+                . ClinicSettings::clinicPhonePersian() . ' تماس بگیرید.';
+        }
+
         if (in_array($status, ['pending', 'awaiting_call'], true)) {
             return 'این درخواست هنوز نهایی نشده و لغو آن رایگان است.';
         }

@@ -274,9 +274,14 @@ class SlotAvailability
     /**
      * Working-hour ranges and blocked ranges for a single day.
      *
+     * When $doctorProfileId and/or $deviceId are supplied, working_hours rows
+     * bound to a DIFFERENT doctor/device are ignored: only generic rows (NULL)
+     * or rows matching the given resource are considered, and the most
+     * specific matching rows win (service → device → doctor).
+     *
      * @return array{ranges: array<int, array{0: Carbon, 1: Carbon}>, blocked: array<int, array{0: Carbon, 1: Carbon}>, closed: bool, fallback: bool}
      */
-    public function rangesFor(Service $service, ?ClinicBranch $branch, Carbon $date): array
+    public function rangesFor(Service $service, ?ClinicBranch $branch, Carbon $date, ?int $doctorProfileId = null, ?int $deviceId = null): array
     {
         $dayStart = $date->copy()->startOfDay();
         $weekday = (int) $dayStart->dayOfWeek; // 0 = Sunday ... 6 = Saturday (matches working_hours.weekday)
@@ -295,12 +300,45 @@ class SlotAvailability
             ->where(function (Builder $q) use ($service): void {
                 $q->whereNull('service_id')->orWhere('service_id', $service->id);
             })
+            ->where(function (Builder $q) use ($doctorProfileId): void {
+                $q->whereNull('doctor_profile_id');
+
+                if ($doctorProfileId !== null) {
+                    $q->orWhere('doctor_profile_id', $doctorProfileId);
+                }
+            })
+            ->where(function (Builder $q) use ($deviceId): void {
+                $q->whereNull('device_id');
+
+                if ($deviceId !== null) {
+                    $q->orWhere('device_id', $deviceId);
+                }
+            })
             ->orderBy('id')
             ->get();
 
-        // Prefer service-specific rows, then branch-level rows.
-        $serviceRows = $rows->where('service_id', $service->id);
-        $chosen = $serviceRows->isNotEmpty() ? $serviceRows : $rows->whereNull('service_id');
+        // Prefer the most specific matching rows: service, then device, then doctor.
+        $chosen = $rows->whereNotNull('service_id');
+
+        if ($chosen->isEmpty()) {
+            $chosen = $rows->whereNull('service_id');
+        }
+
+        if ($deviceId !== null) {
+            $deviceRows = $chosen->whereNotNull('device_id');
+
+            if ($deviceRows->isNotEmpty()) {
+                $chosen = $deviceRows;
+            }
+        }
+
+        if ($doctorProfileId !== null) {
+            $doctorRows = $chosen->whereNotNull('doctor_profile_id');
+
+            if ($doctorRows->isNotEmpty()) {
+                $chosen = $doctorRows;
+            }
+        }
 
         $ranges = [];
         $fallback = false;
@@ -379,9 +417,9 @@ class SlotAvailability
     /**
      * Whether the requested [$start, $end] falls inside working hours and is not blocked.
      */
-    public function isWithinWorkingHours(Service $service, ?ClinicBranch $branch, Carbon $start, Carbon $end): bool
+    public function isWithinWorkingHours(Service $service, ?ClinicBranch $branch, Carbon $start, Carbon $end, ?int $doctorProfileId = null, ?int $deviceId = null): bool
     {
-        $info = $this->rangesFor($service, $branch, $start->copy()->startOfDay());
+        $info = $this->rangesFor($service, $branch, $start->copy()->startOfDay(), $doctorProfileId, $deviceId);
 
         if ($info['ranges'] === []) {
             return false;
@@ -440,7 +478,7 @@ class SlotAvailability
 
         for ($i = 0; $i < $horizon; $i++) {
             $day = now($timezone)->startOfDay()->addDays($i);
-            $info = $this->rangesFor($service, $branch, $day);
+            $info = $this->rangesFor($service, $branch, $day, $doctorProfileId, $device?->id);
 
             if ($info['ranges'] === []) {
                 continue;

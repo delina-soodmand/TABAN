@@ -4,6 +4,11 @@
 @section('page_title', 'نوبت‌ها و صف پذیرش')
 @section('page_subtitle', 'فیلتر، تأیید تماس پذیرش، ثبت حضور و تغییر وضعیت نوبت‌ها')
 
+@section('page_actions')
+  <a href="{{ route('admin.appointments.calendar', array_filter(['clinic_branch_id' => request('branch_id')])) }}" class="btn btn-taban-soft">نمای تقویم</a>
+  <a href="{{ route('admin.exports.appointments', request()->query()) }}" class="btn btn-taban-soft">خروجی اکسل (CSV)</a>
+@endsection
+
 @section('content')
   {{-- Status Filter Tabs (mapped directly to App\Enums\AppointmentStatus) --}}
   @php
@@ -90,7 +95,12 @@
         <tbody>
           @forelse($appointments ?? [] as $appointment)
             <tr>
-              <td class="fw-bold">{{ $appointment->booking_code }}</td>
+              <td class="fw-bold">
+                {{ $appointment->booking_code }}
+                @if($appointment->is_emergency_slot ?? false)
+                  <span class="status-pill status-danger ms-1">🚨 اورژانسی</span>
+                @endif
+              </td>
               <td>
                 <div>{{ $appointment->patient->first_name ?? '—' }} {{ $appointment->patient->last_name ?? '' }}</div>
                 <small class="text-muted">{{ $appointment->patient->phone ?? '' }}</small>

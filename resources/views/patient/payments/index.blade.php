@@ -2,9 +2,14 @@
 
 @section('title', 'پرداخت‌ها و استرداد')
 @section('page_title', 'پرداخت‌ها و استرداد')
-@section('page_subtitle', 'تاریخ مالی نوبت‌ها، روش پرداخت، تخفیف اعمال‌شده و وضعیت استرداد')
+@section('page_subtitle', 'تاریخ مالی نوبت‌ها، روش پرداخت و وضعیت قابل استرداد')
 
 @php
+  $showDiscount = ($showPrices ?? false) && ! ($depositOnly ?? false);
+  $depositOnly = $depositOnly ?? \App\Support\ClinicSettings::isDepositOnly();
+  $allowCancellation = $allowCancellation ?? \App\Support\ClinicSettings::allowPatientCancellation();
+  $clinicPhone = \App\Support\ClinicSettings::clinicPhonePersian();
+  $clinicPhoneTel = \App\Support\ClinicSettings::clinicPhoneTel();
   // ---------------------------------------------------------------------
   // Placeholder data — replace with: $payments, $summary
   // Amounts are stored in IRR (ریال) in the database and displayed in
@@ -98,22 +103,41 @@
       <div class="mini-stat-label">مجموع پرداخت‌های موفق</div>
       <div class="mini-stat-value">{{ $summary['paid_total_label'] ?? '—' }}</div>
     </div>
-    <div class="mini-stat">
-      <div class="mini-stat-label">صرفه‌جویی با تخفیف آنلاین</div>
-      <div class="mini-stat-value accent">{{ $summary['discount_total_label'] ?? '—' }}</div>
-    </div>
+    @if($showDiscount)
+      <div class="mini-stat">
+        <div class="mini-stat-label">صرفه‌جویی با تخفیف آنلاین</div>
+        <div class="mini-stat-value accent">{{ $summary['discount_total_label'] ?? '—' }}</div>
+      </div>
+    @endif
     <div class="mini-stat">
       <div class="mini-stat-label">استردادهای ثبت‌شده</div>
       <div class="mini-stat-value">{{ $summary['refund_count'] ?? 0 }} مورد</div>
     </div>
   </div>
 
+  @if($depositOnly)
+    <div class="callout callout-info mb-3" role="note">
+      <span class="callout-icon" aria-hidden="true">💳</span>
+      <div>
+        <div class="callout-title">مبالغ پرداخت آنلاین «بیعانهٔ رزرو نوبت» است</div>
+        مبلغ بیعانه هنگام قطعی‌کردن نوبت آنلاین دریافت می‌شود؛ هزینهٔ نهایی خدمت بسته به بیمه و نوع خدمت در پذیرش کلینیک محاسبه می‌شود.
+      </div>
+    </div>
+  @endif
+
   <div class="callout callout-info mb-3" role="note">
     <span class="callout-icon" aria-hidden="true">↩️</span>
     <div>
-      <div class="callout-title">استرداد چگونه انجام می‌شود؟</div>
-      اگر نوبت پرداخت‌شده را تا ۲۴ ساعت قبل لغو کنید، مبلغ به‌صورت کامل و طبق قوانین لغو به حساب شما بازمی‌گردد. استرداد درگاه آنلاین معمولاً
-      بین ۳ تا ۷ روز کاری در حساب شما می‌نشیند و وضعیت آن در ستون «استرداد» همین جدول نمایش داده می‌شود.
+      @if($allowCancellation)
+        <div class="callout-title">استرداد چگونه انجام می‌شود؟</div>
+        اگر نوبت پرداخت‌شده را تا ۲۴ ساعت قبل لغو کنید، مبلغ به‌صورت کامل و طبق قوانین لغو به حساب شما بازمی‌گردد. استرداد درگاه آنلاین معمولاً
+        بین ۳ تا ۷ روز کاری در حساب شما می‌نشیند و وضعیت آن در ستون «استرداد» همین جدول نمایش داده می‌شود.
+      @else
+        <div class="callout-title">لغو نوبت و استرداد وجه به‌صورت آنلاین فعال نیست</div>
+        برای لغو نوبت، هماهنگی استرداد یا سؤال دربارهٔ بیعانه با پذیرش کلینیک تماس بگیرید:
+        <a href="tel:{{ $clinicPhoneTel }}" dir="ltr">{{ $clinicPhone }}</a>
+        — وضعیت استردادهای ثبت‌شده توسط پذیرش در ستون «استرداد» همین جدول نمایش داده می‌شود.
+      @endif
     </div>
   </div>
 
@@ -133,7 +157,9 @@
           <th scope="col">خدمت / کد نوبت</th>
           <th scope="col">روش پرداخت</th>
           <th scope="col">مبلغ</th>
-          <th scope="col">تخفیف اعمال‌شده</th>
+          @if($showDiscount)
+            <th scope="col">تخفیف اعمال‌شده</th>
+          @endif
           <th scope="col">وضعیت پرداخت</th>
           <th scope="col">استرداد</th>
         </tr>
@@ -158,20 +184,29 @@
             <td>
               <span class="amount">{{ $payment->amount_label }}</span>
             </td>
-            <td>
-              @if(!empty($payment->discount_label))
-                <span class="amount-discount">{{ $payment->discount_label }}</span>
-                <span class="cell-sub">{{ $payment->discount_source_label }}</span>
-              @else
-                <span class="amount-muted">—</span>
-              @endif
-            </td>
+            @if($showDiscount)
+              <td>
+                @if(!empty($payment->discount_label))
+                  <span class="amount-discount">{{ $payment->discount_label }}</span>
+                  <span class="cell-sub">{{ $payment->discount_source_label }}</span>
+                @else
+                  <span class="amount-muted">—</span>
+                @endif
+              </td>
+            @endif
             <td>
               <x-patient.status-badge :status="$payment->status" type="payment" />
               @if($paymentStatus === 'pending' && ($payment->action ?? '') === 'continue_payment')
                 <div class="mt-2">
-                  <a href="{{ Route::has('patient.payments.pay') ? route('patient.payments.pay', $payment->id) : '#' }}"
-                     class="btn-p btn-p-sm btn-p-accent">💳 ادامه پرداخت</a>
+                  @if(Route::has('patient.payments.pay'))
+                    <form method="POST" action="{{ route('patient.payments.pay', $payment->id) }}" class="d-inline">
+                      @csrf
+                      @if(!empty($payment->idempotency_key))
+                        <input type="hidden" name="idempotency_key" value="{{ $payment->idempotency_key }}">
+                      @endif
+                      <button type="submit" class="btn-p btn-p-sm btn-p-accent">💳 ادامه پرداخت</button>
+                    </form>
+                  @endif
                 </div>
               @elseif($paymentStatus === 'failed')
                 <span class="cell-sub">مبلغی از حساب شما کسر نشده است.</span>
@@ -194,7 +229,7 @@
           </tr>
         @empty
           <tr>
-            <td colspan="7" class="text-center text-muted" style="padding: 28px 12px;">
+            <td colspan="{{ $showDiscount ? 7 : 6 }}" class="text-center text-muted" style="padding: 28px 12px;">
               هنوز پرداختی ثبت نشده است.
             </td>
           </tr>
@@ -207,12 +242,21 @@
     برای مشاهده ستون‌ها، جدول را به چپ و راست بکشید.
   </div>
 
-  <div class="callout callout-success mt-3" role="note">
-    <span class="callout-icon" aria-hidden="true">🏷️</span>
-    <div>
-      <div class="callout-title">تخفیف ۲۰٪ رزرو آنلاین در فاکتور شما ثبت شده است</div>
-      مبلغ تخفیف روی هر نوبت به‌صورت جداگانه در ستون «تخفیف اعمال‌شده» نگه داشته می‌شود تا اگر بعداً تعرفه‌ها تغییر کند، سابقه مالی شما دست‌نخورده بماند.
-      قیمت‌های نمایش‌داده‌شده به تومان است.
+  @if($showDiscount)
+    <div class="callout callout-success mt-3" role="note">
+      <span class="callout-icon" aria-hidden="true">🏷️</span>
+      <div>
+        <div class="callout-title">تخفیف ۲۰٪ رزرو آنلاین در فاکتور شما ثبت شده است</div>
+        مبلغ تخفیف روی هر نوبت به‌صورت جداگانه در ستون «تخفیف اعمال‌شده» نگه داشته می‌شود تا اگر بعداً تعرفه‌ها تغییر کند، سابقه مالی شما دست‌نخورده بماند.
+        قیمت‌های نمایش‌داده‌شده به تومان است.
+      </div>
     </div>
-  </div>
+  @else
+    <div class="callout callout-success mt-3" role="note">
+      <span class="callout-icon" aria-hidden="true">🧾</span>
+      <div>
+        مبالغ نمایش‌داده‌شده به تومان و مربوط به پرداخت‌های ثبت‌شده (بیعانهٔ رزرو نوبت یا پرداخت حضوری) است. هزینهٔ نهایی خدمت در پذیرش کلینیک محاسبه می‌شود.
+      </div>
+    </div>
+  @endif
 @endsection

@@ -26,9 +26,22 @@ class EnsurePatientSessionCurrent
             $currentEpoch = PatientSession::currentEpoch($patientId);
 
             if ($currentEpoch !== null && $request->session()->get(PatientSession::SESSION_KEY) !== $currentEpoch) {
+                // Guard-scoped logout: a staff member may be signed in on the
+                // SAME session/browser. Never call session()->invalidate() here
+                // because that would also wipe the active staff guard session.
                 Auth::guard('patient')->logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
+
+                // Forget only patient-specific session keys.
+                $request->session()->forget([
+                    PatientSession::SESSION_KEY,
+                    'patient_otp_phone',
+                    'patient_otp_needs_disambiguation',
+                ]);
+
+                // Rotate the CSRF token only when no staff session shares this session.
+                if (! Auth::guard('staff')->check()) {
+                    $request->session()->regenerateToken();
+                }
 
                 if ($request->expectsJson()) {
                     return response()->json(['message' => 'نشست شما منقضی شده است؛ لطفاً دوباره وارد شوید.'], 401);
