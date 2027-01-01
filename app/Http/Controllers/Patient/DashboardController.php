@@ -8,6 +8,7 @@ use App\Models\MedicalRecord;
 use App\Models\Patient;
 use App\Services\Booking\AppointmentPresenter;
 use App\Services\Booking\SlotAvailability;
+use App\Support\ClinicSettings;
 use App\Support\JalaliDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -90,7 +91,12 @@ class DashboardController extends Controller
             ->where('published_at', '>=', now()->subDays(7))
             ->count();
 
-        $onlineDiscountPercent = (int) round($this->availability->onlineDiscountPercent(null));
+        $showPrices = ClinicSettings::showServicePrices();
+        $depositOnly = ClinicSettings::isDepositOnly();
+        $allowCancellation = ClinicSettings::allowPatientCancellation();
+        $onlineDiscountPercent = ($showPrices && ! $depositOnly)
+            ? (int) round($this->availability->onlineDiscountPercent(null))
+            : 0;
 
         return view('patient.dashboard', [
             'patient' => $patient,
@@ -100,6 +106,9 @@ class DashboardController extends Controller
             'unreadRecordsCount' => $unreadRecordsCount,
             'onlineDiscountPercent' => $onlineDiscountPercent,
             'upcomingCount' => $upcomingCount,
+            'showPrices' => $showPrices,
+            'depositOnly' => $depositOnly,
+            'allowCancellation' => $allowCancellation,
         ]);
     }
 }

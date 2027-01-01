@@ -42,6 +42,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $referral_tracking_code
  * @property string|null $referring_doctor_name
  * @property string|null $referral_file_path
+ * @property bool $is_emergency_slot
+ * @property string|null $idempotency_key
  * @property string|null $staff_note
  * @property Carbon|null $confirmed_at
  * @property Carbon|null $checked_in_at
@@ -97,7 +99,8 @@ class Appointment extends Model
 		'completed_at' => 'datetime',
 		'cancelled_at' => 'datetime',
 		'cancelled_by_staff_user_id' => 'int',
-		'hold_expires_at' => 'datetime'
+		'hold_expires_at' => 'datetime',
+		'is_emergency_slot' => 'bool'
 	];
 
 	protected $fillable = [
@@ -128,6 +131,8 @@ class Appointment extends Model
 		'referral_tracking_code',
 		'referring_doctor_name',
 		'referral_file_path',
+		'is_emergency_slot',
+		'idempotency_key',
 		'staff_note',
 		'confirmed_at',
 		'checked_in_at',

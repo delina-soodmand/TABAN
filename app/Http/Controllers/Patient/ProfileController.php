@@ -65,6 +65,8 @@ class ProfileController extends Controller
             'city' => $patient->city,
             'address' => $patient->address,
             'patient_code' => $patient->patient_code,
+            'is_foreign' => (bool) ($patient->is_foreign ?? false),
+            'passport_number' => $patient->passport_number,
             'phone_verified' => $patient->phone_verified_at !== null,
         ];
 
@@ -108,6 +110,9 @@ class ProfileController extends Controller
             return $this->updateNotificationPreferences($request, $patient);
         }
 
+        $isForeign = $request->boolean('is_foreign');
+        $passportNumber = $this->normalizePassport($request->input('passport_number'));
+
         $request->merge([
             'first_name' => PersianDigits::normalizePersianText((string) $request->input('first_name', '')),
             'last_name' => PersianDigits::normalizePersianText((string) $request->input('last_name', '')),
@@ -115,9 +120,13 @@ class ProfileController extends Controller
             'city' => $this->nullableText($request->input('city')),
             'landline' => $this->nullableLandline($request->input('landline')),
             'birth_date' => trim(PersianDigits::toLatin((string) $request->input('birth_date', ''))) ?: null,
+            'is_foreign' => $isForeign ? 1 : 0,
+            'passport_number' => $passportNumber,
         ]);
 
-        $validated = $request->validate([
+        $passportUnique = Rule::unique('patients', 'passport_number')->ignore($patient->id);
+
+        $rules = [
             'first_name' => ['required', 'string', 'min:2', 'max:120', 'persian_alpha'],
             'last_name' => ['required', 'string', 'min:2', 'max:120', 'persian_alpha'],
             'email' => ['nullable', 'email', 'max:190'],
@@ -138,7 +147,13 @@ class ProfileController extends Controller
             'province' => ['nullable', 'string', 'max:120', 'persian_alpha'],
             'city' => ['nullable', 'string', 'max:120', 'persian_alpha'],
             'address' => ['nullable', 'string', 'max:500'],
-        ], [
+            'is_foreign' => ['nullable', 'boolean'],
+            'passport_number' => $isForeign
+                ? ['required', 'string', 'min:6', 'max:20', 'regex:/^[A-Z0-9-]+$/', $passportUnique]
+                : ['nullable', 'string', 'max:40', $passportUnique],
+        ];
+
+        $validated = $request->validate($rules, [
             'first_name.required' => 'نام را وارد کنید.',
             'first_name.persian_alpha' => 'نام باید فقط با حروف فارسی نوشته شود (مثلاً آرزو یا علی‌رضا).',
             'first_name.min' => 'نام حداقل ۲ حرف باشد.',
@@ -155,6 +170,11 @@ class ProfileController extends Controller
             'city.persian_alpha' => 'نام شهر باید فقط با حروف فارسی نوشته شود.',
             'city.max' => 'نام شهر حداکثر ۱۲۰ حرف است.',
             'address.max' => 'نشانی حداکثر می‌تواند ۵۰۰ کاراکتر باشد.',
+            'passport_number.required' => 'برای بیمار اتباع خارجی، شماره پاسپورت الزامی است.',
+            'passport_number.min' => 'شماره پاسپورت حداقل ۶ کاراکتر است.',
+            'passport_number.max' => 'شماره پاسپورت حداکثر ۲۰ کاراکتر است.',
+            'passport_number.regex' => 'شماره پاسپورت فقط می‌تواند شامل حروف انگلیسی، ارقام و خط تیره باشد (مثلاً A1234567).',
+            'passport_number.unique' => 'این شماره پاسپورت قبلاً برای پرونده دیگری ثبت شده است.',
         ]);
 
         $birthDate = null;
@@ -172,6 +192,8 @@ class ProfileController extends Controller
             'last_name' => $patient->last_name,
             'email' => $patient->email,
             'gender' => $patient->gender,
+            'is_foreign' => (bool) ($patient->is_foreign ?? false),
+            'passport_number' => $patient->passport_number,
         ];
 
         // phone, national_code and patient_code are intentionally NOT accepted from the form.
@@ -184,6 +206,8 @@ class ProfileController extends Controller
         $patient->province = $validated['province'] ?? null;
         $patient->city = $validated['city'] ?? null;
         $patient->address = $validated['address'] ?? null;
+        $patient->is_foreign = $isForeign;
+        $patient->passport_number = $isForeign ? ($validated['passport_number'] ?? $passportNumber) : ($validated['passport_number'] ?? null);
         $patient->save();
 
         AuditLog::query()->create([
@@ -200,6 +224,8 @@ class ProfileController extends Controller
                 'last_name' => $patient->last_name,
                 'email' => $patient->email,
                 'gender' => $patient->gender,
+                'is_foreign' => (bool) $patient->is_foreign,
+                'passport_number' => $patient->passport_number,
             ],
         ]);
 
@@ -242,6 +268,18 @@ class ProfileController extends Controller
         $normalized = PersianDigits::normalizePersianText((string) ($value ?? ''));
 
         return $normalized === '' ? null : $normalized;
+    }
+
+    /**
+     * Normalises a foreign passport number: Latin digits, trimmed spaces, uppercase.
+     */
+    private function normalizePassport(mixed $value): ?string
+    {
+        $latin = PersianDigits::toLatin(trim((string) ($value ?? '')));
+        $compact = preg_replace('/\s+/', '', $latin) ?? $latin;
+        $upper = strtoupper(trim($compact));
+
+        return $upper === '' ? null : $upper;
     }
 
     private function nullableLandline(mixed $value): ?string

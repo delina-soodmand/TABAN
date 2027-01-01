@@ -2,7 +2,11 @@
 
 @section('title', 'پزشکان')
 @section('page_title', 'پزشکان')
-@section('page_subtitle', 'پروفایل پزشکان (doctor_profiles) — تخصص، مدرک، کد نظام پزشکی و فعال بودن رزرو')
+@section('page_subtitle', 'پروفایل پزشکان (doctor_profiles) — تخصص، مدرک، کد نظام پزشکی، رزرو و مدیریت کامل')
+
+@section('page_actions')
+  <a href="{{ route('admin.doctors.create') }}" class="btn btn-taban-primary">+ افزودن پزشک</a>
+@endsection
 
 @section('content')
   <form method="GET" action="{{ route('admin.doctors.index') }}" class="surface-card mb-3">
@@ -57,12 +61,24 @@
                   <span class="status-pill status-neutral">رزرو بسته</span>
                 @endif
               </td>
-              <td class="text-end">
-                <form method="POST" action="{{ route('admin.doctors.toggle', $doctor) }}">
+              <td class="text-end text-nowrap">
+                <a href="{{ route('admin.doctors.edit', $doctor) }}" class="btn btn-taban-soft btn-sm py-1 px-2">ویرایش</a>
+
+                <form method="POST" action="{{ route('admin.doctors.toggle', $doctor) }}" class="d-inline">
                   @csrf
                   @method('PATCH')
                   <button type="submit" class="btn btn-taban-soft btn-sm py-1 px-2">
                     {{ $doctor->is_bookable ? 'بستن رزرو' : 'فعال کردن رزرو' }}
+                  </button>
+                </form>
+
+                <form method="POST" action="{{ route('admin.doctors.destroy', $doctor) }}" class="d-inline">
+                  @csrf
+                  @method('DELETE')
+                  <button type="submit"
+                          class="btn btn-taban-soft btn-sm py-1 px-2 text-danger"
+                          data-confirm="پروفایل پزشک «{{ $doctor->staff_user->name ?? '' }}» حذف شود؟ (اگر نوبت یا ساعت کاری داشته باشد حذف انجام نمی‌شود.)">
+                    حذف
                   </button>
                 </form>
               </td>

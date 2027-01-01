@@ -10,6 +10,7 @@ use App\Enums\PaymentStatus;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Class Payment
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Appointment $appointment
  * @property StaffUser|null $recorded_by_staff_user
  * @property Collection|Refund[] $refunds
+ * @property Collection|PaymentAttempt[] $attempts
  *
  * @package App\Models
  */
@@ -45,7 +47,11 @@ class Payment extends Model
 	protected $casts = [
 		'status' => PaymentStatus::class,
 		'appointment_id' => 'int',
-		'amount' => 'float',
+		// Amounts are stored in integer Rials (payments.amount decimal(14,2)).
+		// decimal:0 keeps exact integer precision as a numeric string instead of
+		// drifting through float arithmetic; every consumer casts to (float)/(int)
+		// or passes it to Money::tomanLabel(), which accepts numeric strings.
+		'amount' => 'decimal:0',
 		'paid_at' => 'datetime',
 		'recorded_by_staff_user_id' => 'int',
 		'gateway_response' => 'json'
@@ -81,5 +87,10 @@ class Payment extends Model
 	public function refunds()
 	{
 		return $this->hasMany(Refund::class);
+	}
+
+	public function attempts(): HasMany
+	{
+		return $this->hasMany(PaymentAttempt::class);
 	}
 }

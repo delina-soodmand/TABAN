@@ -84,18 +84,27 @@ class PatientInsuranceController extends Controller
 
         try {
             DB::transaction(function () use ($patient, $company, $validated, $validUntil, $documentPath, $wantsPrimary): void {
-                $hasAny = PatientInsurance::query()->where('patient_id', $patient->id)->exists();
+                // P-01: lock the patient row first so two concurrent "add insurance"
+                // requests for the same patient are serialized. Without this lock both
+                // could see $hasAny = false (or both clear the previous primary) and
+                // end up with TWO is_primary = true rows.
+                $lockedPatient = Patient::query()
+                    ->whereKey($patient->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $hasAny = PatientInsurance::query()->where('patient_id', $lockedPatient->id)->exists();
                 $makePrimary = $wantsPrimary || ! $hasAny;
 
                 if ($makePrimary) {
                     PatientInsurance::query()
-                        ->where('patient_id', $patient->id)
+                        ->where('patient_id', $lockedPatient->id)
                         ->where('is_primary', true)
                         ->update(['is_primary' => false]);
                 }
 
                 $insurance = PatientInsurance::query()->create([
-                    'patient_id' => $patient->id,
+                    'patient_id' => $lockedPatient->id,
                     'insurance_company_id' => $company->id,
                     'policy_number' => (string) $validated['policy_number'],
                     'insured_person_name' => $validated['insured_person_name']
@@ -106,9 +115,11 @@ class PatientInsuranceController extends Controller
                     'is_primary' => $makePrimary,
                 ]);
 
+                // Audit row stays INSIDE the same transaction (P-01): no insurance
+                // row can exist without its audit trail.
                 AuditLog::query()->create([
                     'staff_user_id' => null,
-                    'patient_id' => $patient->id,
+                    'patient_id' => $lockedPatient->id,
                     'action' => 'patient.insurance_added',
                     'auditable_type' => PatientInsurance::class,
                     'auditable_id' => $insurance->id,
@@ -158,17 +169,31 @@ class PatientInsuranceController extends Controller
         $recordId = $model->id;
 
         DB::transaction(function () use ($model, $patient, $wasPrimary): void {
+            // Same patient-row lock as store(): deleting the primary insurance while
+            // another request adds/switches insurance can never leave two primaries.
+            $lockedPatient = Patient::query()
+                ->whereKey($patient->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $model->delete();
 
             if ($wasPrimary) {
-                $next = PatientInsurance::query()
-                    ->where('patient_id', $patient->id)
-                    ->orderByDesc('id')
-                    ->first();
+                $hasOtherPrimary = PatientInsurance::query()
+                    ->where('patient_id', $lockedPatient->id)
+                    ->where('is_primary', true)
+                    ->exists();
 
-                if ($next !== null) {
-                    $next->is_primary = true;
-                    $next->save();
+                if (! $hasOtherPrimary) {
+                    $next = PatientInsurance::query()
+                        ->where('patient_id', $lockedPatient->id)
+                        ->orderByDesc('id')
+                        ->first();
+
+                    if ($next !== null) {
+                        $next->is_primary = true;
+                        $next->save();
+                    }
                 }
             }
         });

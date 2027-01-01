@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\AuditLog;
+use App\Models\StaffUser;
+use App\Support\StaffSession;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,12 +42,7 @@ class EnsureStaffPermission
             // cleared explicitly; log them out so guest:staff does not bounce
             // them back to the dashboard in a redirect loop.
             if ($user) {
-                Auth::guard('staff')->logout();
-
-                if ($request->hasSession()) {
-                    $request->session()->invalidate();
-                    $request->session()->regenerateToken();
-                }
+                $this->terminateInactiveStaffSession($request, $user);
             }
 
             return $this->unauthenticated($request);
@@ -80,6 +78,33 @@ class EnsureStaffPermission
         }
 
         return $next($request);
+    }
+
+    /**
+     * E-01: guard-scoped logout for a deactivated staff account — removes ONLY the
+     * staff guard session (+ staff_* keys) and never wipes a patient session that
+     * shares the same browser session; CSRF is rotated only when no patient session
+     * exists (exactly like EnsurePatientSessionCurrent).
+     */
+    private function terminateInactiveStaffSession(Request $request, mixed $user): void
+    {
+        $staffId = $user instanceof StaffUser ? (int) $user->getKey() : (int) $user->getAuthIdentifier();
+
+        StaffSession::logout($request);
+
+        if ($staffId > 0) {
+            AuditLog::query()->create([
+                'staff_user_id' => $staffId,
+                'patient_id' => null,
+                'action' => 'staff.session_terminated_inactive',
+                'auditable_type' => StaffUser::class,
+                'auditable_id' => $staffId,
+                'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 500),
+                'old_values' => null,
+                'new_values' => null,
+            ]);
+        }
     }
 
     /**

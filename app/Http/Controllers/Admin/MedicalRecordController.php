@@ -8,6 +8,9 @@ use App\Models\Appointment;
 use App\Models\MedicalRecord;
 use App\Models\MedicalRecordFile;
 use App\Models\Patient;
+use App\Services\Sms\SmsService;
+use App\Support\ClinicSettings;
+use App\Support\Money;
 use App\Support\PersianDigits;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -194,9 +197,11 @@ class MedicalRecordController extends Controller
 
         $staffId = auth('staff')->id();
         $storedPaths = [];
+        $explicitCategory = $this->validatedFileCategory($request);
+        $publishImmediately = $request->boolean('publish_immediately');
 
         try {
-            $record = DB::transaction(function () use ($validated, $files, $appointmentId, $staffId, &$storedPaths): MedicalRecord {
+            $record = DB::transaction(function () use ($validated, $files, $appointmentId, $staffId, $explicitCategory, $publishImmediately, &$storedPaths): MedicalRecord {
                 $record = MedicalRecord::query()->create([
                     'patient_id' => (int) $validated['patient_id'],
                     'appointment_id' => $appointmentId,
@@ -211,7 +216,7 @@ class MedicalRecordController extends Controller
                 ]);
 
                 foreach ($files as $file) {
-                    $storedPaths[] = $this->persistFile($record, $file);
+                    $storedPaths[] = $this->persistFile($record, $file, $explicitCategory, $publishImmediately);
                 }
 
                 return $record;
@@ -265,6 +270,7 @@ class MedicalRecordController extends Controller
             'canPublish' => $canPublish,
             'allowedExtensions' => array_keys(self::ALLOWED_TYPES),
             'maxKilobytes' => self::MAX_KILOBYTES,
+            'downloadExpiryDays' => ClinicSettings::recordDownloadExpiryDays(),
         ], $this->adminLayoutData()));
     }
 
@@ -275,13 +281,15 @@ class MedicalRecordController extends Controller
     public function storeFiles(Request $request, MedicalRecord $medicalRecord): RedirectResponse
     {
         $files = $this->validatedFiles($request, true);
+        $explicitCategory = $this->validatedFileCategory($request);
+        $publishImmediately = $request->boolean('publish_immediately');
 
         $storedPaths = [];
 
         try {
-            DB::transaction(function () use ($medicalRecord, $files, &$storedPaths): void {
+            DB::transaction(function () use ($medicalRecord, $files, $explicitCategory, $publishImmediately, &$storedPaths): void {
                 foreach ($files as $file) {
-                    $storedPaths[] = $this->persistFile($medicalRecord, $file);
+                    $storedPaths[] = $this->persistFile($medicalRecord, $file, $explicitCategory, $publishImmediately);
                 }
             });
         } catch (Throwable $exception) {
@@ -321,9 +329,13 @@ class MedicalRecordController extends Controller
             abort(404);
         }
 
-        $disk = $medicalRecordFile->disk !== '' ? $medicalRecordFile->disk : 'private';
+        // SECURITY: medical files must live on the strictly private disk only.
+        // Never trust an arbitrary disk name stored in the database (e.g. 'public' or 'local').
+        if ($medicalRecordFile->disk !== 'private') {
+            abort(404);
+        }
 
-        if (! Storage::disk($disk)->exists($medicalRecordFile->file_path)) {
+        if (! Storage::disk('private')->exists($medicalRecordFile->file_path)) {
             abort(404, 'فایل روی دیسک خصوصی پیدا نشد.');
         }
 
@@ -340,7 +352,7 @@ class MedicalRecordController extends Controller
             ],
         );
 
-        return Storage::disk($disk)->download(
+        return Storage::disk('private')->download(
             $medicalRecordFile->file_path,
             $medicalRecordFile->original_name,
             ['Content-Type' => $medicalRecordFile->mime_type ?: 'application/octet-stream'],
@@ -353,15 +365,49 @@ class MedicalRecordController extends Controller
             return back()->with('warning', 'این جواب از قبل منتشر شده است.');
         }
 
+        $now = now();
+        $staffId = auth('staff')->id();
+        $days = ClinicSettings::recordDownloadExpiryDays();
+
         $old = [
             'published_at' => null,
             'is_visible_to_patient' => (bool) $medicalRecord->is_visible_to_patient,
+            'download_expires_at' => $medicalRecord->download_expires_at?->toDateTimeString(),
         ];
 
-        $medicalRecord->published_at = now();
-        $medicalRecord->published_by_staff_user_id = auth('staff')->id();
-        $medicalRecord->is_visible_to_patient = true;
-        $medicalRecord->save();
+        // Legacy single-stage publish: publishes every file of the record and
+        // closes both stages so the state stays consistent with the two-stage
+        // workflow (a published record can never contain hidden draft files).
+        $publishedFilesCount = DB::transaction(function () use ($medicalRecord, $now, $staffId, $days): int {
+            $publishedNow = MedicalRecordFile::query()
+                ->where('medical_record_id', $medicalRecord->id)
+                ->where('publication_status', '!=', MedicalRecordFile::STATUS_PUBLISHED)
+                ->update([
+                    'publication_status' => MedicalRecordFile::STATUS_PUBLISHED,
+                    'published_at' => $now,
+                    'published_by_staff_user_id' => $staffId,
+                    'updated_at' => $now,
+                ]);
+
+            $medicalRecord->published_at = $medicalRecord->published_at ?? $now;
+            $medicalRecord->published_by_staff_user_id = $medicalRecord->published_by_staff_user_id ?? $staffId;
+            $medicalRecord->is_visible_to_patient = true;
+
+            // Setting both stage timestamps is only safe when they are still
+            // empty; an existing stage timestamp is never overwritten.
+            $medicalRecord->images_ready_at = $medicalRecord->images_ready_at ?? $now;
+            $medicalRecord->report_ready_at = $medicalRecord->report_ready_at ?? $now;
+
+            // Real clinic rule: published results stay downloadable for a limited
+            // window (record_download_expiry_days, default 7 days).
+            if ($medicalRecord->download_expires_at === null) {
+                $medicalRecord->download_expires_at = $now->copy()->addDays($days);
+            }
+
+            $medicalRecord->save();
+
+            return (int) $publishedNow;
+        });
 
         $this->writeAuditLog(
             $request,
@@ -373,10 +419,300 @@ class MedicalRecordController extends Controller
                 'published_at' => $medicalRecord->published_at?->toDateTimeString(),
                 'published_by_staff_user_id' => (int) $medicalRecord->published_by_staff_user_id,
                 'is_visible_to_patient' => true,
+                'download_expires_at' => $medicalRecord->download_expires_at?->toDateTimeString(),
+                'published_files_count' => $publishedFilesCount,
+                'notice' => 'انتشار تک‌مرحله‌ای (legacy): همهٔ فایل‌ها منتشر شدند. برای اطلاع‌رسانی پیامکی از مرحله‌های دو‌مرحله‌ای استفاده کنید.',
             ],
         );
 
         return back()->with('success', 'جواب منتشر شد و برای بیمار قابل مشاهده است.');
+    }
+
+    /**
+     * PATCH /admin/medical-records/{medicalRecord}/images-ready
+     *
+     * Stage 1 of the clinic's two-stage workflow: images are ready first.
+     * ONLY files with file_category = 'image' are published; report/other
+     * files stay 'draft' and remain completely hidden from the patient portal
+     * (L-01). The record becomes visible (and the 7-day download window starts)
+     * only when at least one image file was actually published.
+     */
+    public function markImagesReady(Request $request, MedicalRecord $medicalRecord): RedirectResponse
+    {
+        $now = now();
+        $staffId = auth('staff')->id();
+        $days = ClinicSettings::recordDownloadExpiryDays();
+        $wasAlreadyReady = $medicalRecord->images_ready_at !== null;
+
+        $old = [
+            'published_at' => $medicalRecord->published_at?->toDateTimeString(),
+            'is_visible_to_patient' => (bool) $medicalRecord->is_visible_to_patient,
+            'images_ready_at' => $medicalRecord->images_ready_at?->toDateTimeString(),
+            'download_expires_at' => $medicalRecord->download_expires_at?->toDateTimeString(),
+        ];
+
+        $result = DB::transaction(function () use ($medicalRecord, $now, $staffId, $days): array {
+            /** @var MedicalRecord $locked */
+            $locked = MedicalRecord::query()->whereKey($medicalRecord->id)->lockForUpdate()->firstOrFail();
+
+            // L-01: stage 1 publishes ONLY imaging files; report/other files
+            // stay draft and are filtered out by the patient controller.
+            $publishedNow = MedicalRecordFile::query()
+                ->where('medical_record_id', $locked->id)
+                ->where('file_category', MedicalRecordFile::CATEGORY_IMAGE)
+                ->where('publication_status', '!=', MedicalRecordFile::STATUS_PUBLISHED)
+                ->update([
+                    'publication_status' => MedicalRecordFile::STATUS_PUBLISHED,
+                    'published_at' => $now,
+                    'published_by_staff_user_id' => $staffId,
+                    'updated_at' => $now,
+                ]);
+
+            $publishedImageCount = (int) MedicalRecordFile::query()
+                ->where('medical_record_id', $locked->id)
+                ->where('file_category', MedicalRecordFile::CATEGORY_IMAGE)
+                ->where('publication_status', MedicalRecordFile::STATUS_PUBLISHED)
+                ->count();
+
+            $locked->images_ready_at = $locked->images_ready_at ?? $now;
+
+            // Only expose the record when at least one image is actually published;
+            // a record with only a draft report must never become patient-visible.
+            if ($publishedImageCount >= 1) {
+                if ($locked->published_at === null) {
+                    $locked->published_at = $now;
+                    $locked->published_by_staff_user_id = $staffId;
+                }
+
+                $locked->is_visible_to_patient = true;
+
+                if ($locked->download_expires_at === null) {
+                    $locked->download_expires_at = $now->copy()->addDays($days);
+                }
+            }
+
+            $locked->save();
+
+            return [
+                'published_now' => (int) $publishedNow,
+                'published_images' => $publishedImageCount,
+                'record' => $locked,
+            ];
+        });
+
+        /** @var MedicalRecord $record */
+        $record = $result['record'];
+
+        if ($result['published_images'] < 1) {
+            $notification = ['status' => 'skipped_no_published_image', 'error' => null, 'driver' => null, 'provider_message_id' => null];
+        } elseif ($wasAlreadyReady) {
+            $notification = ['status' => 'skipped_already_notified', 'error' => null, 'driver' => null, 'provider_message_id' => null];
+        } else {
+            $notification = $this->notifyResultReady($record, 'images');
+        }
+
+        $this->writeAuditLog(
+            $request,
+            'medical_record.images_ready',
+            $record,
+            (int) $record->patient_id,
+            $old,
+            [
+                'images_ready_at' => $record->images_ready_at?->toDateTimeString(),
+                'published_at' => $record->published_at?->toDateTimeString(),
+                'download_expires_at' => $record->download_expires_at?->toDateTimeString(),
+                'published_image_files' => (int) $result['published_images'],
+                'published_now' => (int) $result['published_now'],
+                'sms_scenario' => 'result_ready_images',
+                'notification_status' => $notification['status'],
+                'notification_error' => $notification['error'],
+            ],
+        );
+
+        $medicalRecord->refresh();
+
+        if ($result['published_images'] < 1) {
+            return back()->with('warning', 'مرحلهٔ تصاویر ثبت شد اما هنوز هیچ فایل تصویری منتشرشده‌ای وجود ندارد؛ جواب برای بیمار قابل مشاهده نشد.');
+        }
+
+        return back()->with('success', $this->resultReadyFlashMessage('تصاویر', $notification['status']));
+    }
+
+    /**
+     * PATCH /admin/medical-records/{medicalRecord}/report-ready
+     *
+     * Stage 2 of the clinic's two-stage workflow: the radiologist's report is ready.
+     *
+     * L-02: stage ordering is enforced — images must be marked ready first.
+     * Only file_category IN ('report','other') files are published here.
+     */
+    public function markReportReady(Request $request, MedicalRecord $medicalRecord): RedirectResponse
+    {
+        if ($medicalRecord->images_ready_at === null) {
+            throw ValidationException::withMessages([
+                'report_ready' => 'ابتدا مرحلهٔ آماده شدن تصاویر باید ثبت شود.',
+            ]);
+        }
+
+        $now = now();
+        $staffId = auth('staff')->id();
+        $days = ClinicSettings::recordDownloadExpiryDays();
+        $wasAlreadyReady = $medicalRecord->report_ready_at !== null;
+
+        $old = [
+            'published_at' => $medicalRecord->published_at?->toDateTimeString(),
+            'is_visible_to_patient' => (bool) $medicalRecord->is_visible_to_patient,
+            'report_ready_at' => $medicalRecord->report_ready_at?->toDateTimeString(),
+            'download_expires_at' => $medicalRecord->download_expires_at?->toDateTimeString(),
+        ];
+
+        $result = DB::transaction(function () use ($medicalRecord, $now, $staffId, $days): array {
+            /** @var MedicalRecord $locked */
+            $locked = MedicalRecord::query()->whereKey($medicalRecord->id)->lockForUpdate()->firstOrFail();
+
+            // Re-check stage ordering on the freshly locked row (L-02).
+            if ($locked->images_ready_at === null) {
+                throw ValidationException::withMessages([
+                    'report_ready' => 'ابتدا مرحلهٔ آماده شدن تصاویر باید ثبت شود.',
+                ]);
+            }
+
+            $publishedNow = MedicalRecordFile::query()
+                ->where('medical_record_id', $locked->id)
+                ->whereIn('file_category', [MedicalRecordFile::CATEGORY_REPORT, MedicalRecordFile::CATEGORY_OTHER])
+                ->where('publication_status', '!=', MedicalRecordFile::STATUS_PUBLISHED)
+                ->update([
+                    'publication_status' => MedicalRecordFile::STATUS_PUBLISHED,
+                    'published_at' => $now,
+                    'published_by_staff_user_id' => $staffId,
+                    'updated_at' => $now,
+                ]);
+
+            $publishedReportCount = (int) MedicalRecordFile::query()
+                ->where('medical_record_id', $locked->id)
+                ->whereIn('file_category', [MedicalRecordFile::CATEGORY_REPORT, MedicalRecordFile::CATEGORY_OTHER])
+                ->where('publication_status', MedicalRecordFile::STATUS_PUBLISHED)
+                ->count();
+
+            $publishedTotal = (int) MedicalRecordFile::query()
+                ->where('medical_record_id', $locked->id)
+                ->where('publication_status', MedicalRecordFile::STATUS_PUBLISHED)
+                ->count();
+
+            $locked->report_ready_at = $locked->report_ready_at ?? $now;
+
+            if ($publishedTotal >= 1) {
+                if ($locked->published_at === null) {
+                    $locked->published_at = $now;
+                    $locked->published_by_staff_user_id = $staffId;
+                }
+
+                $locked->is_visible_to_patient = true;
+
+                if ($locked->download_expires_at === null) {
+                    $locked->download_expires_at = $now->copy()->addDays($days);
+                }
+            }
+
+            $locked->save();
+
+            return [
+                'published_now' => (int) $publishedNow,
+                'published_reports' => $publishedReportCount,
+                'published_total' => $publishedTotal,
+                'record' => $locked,
+            ];
+        });
+
+        /** @var MedicalRecord $record */
+        $record = $result['record'];
+
+        if ($result['published_reports'] < 1) {
+            $notification = ['status' => 'skipped_no_published_report', 'error' => null, 'driver' => null, 'provider_message_id' => null];
+        } elseif ($wasAlreadyReady) {
+            $notification = ['status' => 'skipped_already_notified', 'error' => null, 'driver' => null, 'provider_message_id' => null];
+        } else {
+            $notification = $this->notifyResultReady($record, 'report');
+        }
+
+        $this->writeAuditLog(
+            $request,
+            'medical_record.report_ready',
+            $record,
+            (int) $record->patient_id,
+            $old,
+            [
+                'report_ready_at' => $record->report_ready_at?->toDateTimeString(),
+                'published_at' => $record->published_at?->toDateTimeString(),
+                'download_expires_at' => $record->download_expires_at?->toDateTimeString(),
+                'published_report_files' => (int) $result['published_reports'],
+                'published_total_files' => (int) $result['published_total'],
+                'published_now' => (int) $result['published_now'],
+                'sms_scenario' => 'result_ready_report',
+                'notification_status' => $notification['status'],
+                'notification_error' => $notification['error'],
+            ],
+        );
+
+        $medicalRecord->refresh();
+
+        if ($result['published_total'] < 1) {
+            return back()->with('warning', 'مرحلهٔ گزارش ثبت شد اما هنوز هیچ فایلی برای نمایش به بیمار منتشر نشده است.');
+        }
+
+        if ($result['published_reports'] < 1) {
+            return back()->with('warning', 'مرحلهٔ گزارش ثبت شد؛ فایل گزارشی برای انتشار پیدا نشد و بیمار فقط تصاویر را می‌بیند.');
+        }
+
+        return back()->with('success', $this->resultReadyFlashMessage('گزارش', $notification['status']));
+    }
+
+    /**
+     * PATCH /admin/medical-records/{medicalRecord}/extend-download
+     *
+     * Extends (or starts) the download expiry window by extra_days (default =
+     * record_download_expiry_days) so reception can re-open access for a patient
+     * who calls after the 7-day window has ended.
+     */
+    public function extendDownload(Request $request, MedicalRecord $medicalRecord): RedirectResponse
+    {
+        $request->merge([
+            'extra_days' => PersianDigits::toLatin(trim((string) $request->input('extra_days', ''))),
+        ]);
+
+        $validated = $request->validate([
+            'extra_days' => ['nullable', 'integer', 'min:1', 'max:90'],
+        ], [
+            'extra_days.integer' => 'تعداد روز تمدید باید عدد صحیح باشد.',
+            'extra_days.min' => 'حداقل ۱ روز برای تمدید وارد کنید.',
+            'extra_days.max' => 'حداکثر ۹۰ روز می‌توانید تمدید کنید.',
+        ]);
+
+        $extraDays = isset($validated['extra_days']) && $validated['extra_days'] !== ''
+            ? (int) $validated['extra_days']
+            : ClinicSettings::recordDownloadExpiryDays();
+
+        $oldExpiry = $medicalRecord->download_expires_at?->toDateTimeString();
+        $base = $medicalRecord->download_expires_at !== null && $medicalRecord->download_expires_at->isFuture()
+            ? $medicalRecord->download_expires_at->copy()
+            : now();
+
+        $medicalRecord->download_expires_at = $base->addDays($extraDays);
+        $medicalRecord->save();
+
+        $this->writeAuditLog(
+            $request,
+            'medical_record.download_extended',
+            $medicalRecord,
+            (int) $medicalRecord->patient_id,
+            ['download_expires_at' => $oldExpiry],
+            [
+                'download_expires_at' => $medicalRecord->download_expires_at?->toDateTimeString(),
+                'extra_days' => $extraDays,
+            ],
+        );
+
+        return back()->with('success', 'مهلت دانلود ' . Money::toPersianDigits($extraDays) . ' روز تمدید شد.');
     }
 
     public function unpublish(Request $request, MedicalRecord $medicalRecord): RedirectResponse
@@ -532,9 +868,16 @@ class MedicalRecordController extends Controller
     /**
      * Writes one file to the private disk with a UUID filename and inserts
      * its medical_record_files row. Returns the stored relative path.
+     *
+     * New files start as publication_status = 'draft' (two-stage workflow) unless
+     * the caller explicitly asks for legacy single-stage immediate publishing.
      */
-    private function persistFile(MedicalRecord $record, UploadedFile $file): string
-    {
+    private function persistFile(
+        MedicalRecord $record,
+        UploadedFile $file,
+        ?string $category = null,
+        bool $publishImmediately = false
+    ): string {
         $extension = strtolower((string) $file->getClientOriginalExtension());
         $directory = 'medical-records/' . now()->format('Y/m');
         $fileName = (string) Str::uuid() . '.' . $extension;
@@ -551,32 +894,135 @@ class MedicalRecordController extends Controller
             $originalName = $fileName;
         }
 
+        $mime = (string) $file->getMimeType();
+        $resolvedCategory = $category ?? $this->inferCategoryFor($extension, $mime);
+        $status = $publishImmediately ? MedicalRecordFile::STATUS_PUBLISHED : MedicalRecordFile::STATUS_DRAFT;
+        $staffId = auth('staff')->id();
+
         MedicalRecordFile::query()->create([
             'medical_record_id' => (int) $record->id,
             'disk' => 'private',
             'file_path' => $path,
             'original_name' => mb_substr($originalName, 0, 255),
-            'mime_type' => mb_substr((string) $file->getMimeType(), 0, 150) ?: null,
+            'mime_type' => mb_substr($mime, 0, 150) ?: null,
             'file_size' => (int) $file->getSize(),
-            'file_category' => $this->categoryFor($extension),
+            'file_category' => $resolvedCategory,
+            'publication_status' => $status,
+            'published_at' => $publishImmediately ? now() : null,
+            'published_by_staff_user_id' => $publishImmediately ? $staffId : null,
             'checksum' => hash_file('sha256', (string) $file->getRealPath()) ?: null,
-            'uploaded_by_staff_user_id' => auth('staff')->id(),
+            'uploaded_by_staff_user_id' => $staffId,
         ]);
 
         return $path;
     }
 
-    private function categoryFor(string $extension): string
+    /**
+     * Optional upload field file_category (image|report|other). When omitted the
+     * category is inferred cleanly from the validated mime type / extension.
+     */
+    private function validatedFileCategory(Request $request): ?string
     {
-        if ($extension === 'dcm') {
-            return 'dicom';
+        $raw = $request->input('file_category');
+
+        if ($raw === null) {
+            return null;
         }
 
-        if (in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-            return 'image';
+        $category = strtolower(trim((string) $raw));
+
+        if ($category === '') {
+            return null;
         }
 
-        return 'document';
+        if (! in_array($category, MedicalRecordFile::CATEGORIES, true)) {
+            throw ValidationException::withMessages([
+                'file_category' => 'دستهٔ فایل باید یکی از «تصویر»، «گزارش» یا «سایر» باشد.',
+            ]);
+        }
+
+        return $category;
+    }
+
+    private function inferCategoryFor(string $extension, string $mime = ''): string
+    {
+        $extension = strtolower($extension);
+        $mime = strtolower($mime);
+
+        if (in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'dcm'], true) || str_starts_with($mime, 'image/')) {
+            return MedicalRecordFile::CATEGORY_IMAGE;
+        }
+
+        if ($extension === 'pdf' || $mime === 'application/pdf') {
+            return MedicalRecordFile::CATEGORY_REPORT;
+        }
+
+        return MedicalRecordFile::CATEGORY_OTHER;
+    }
+
+    /**
+     * L-03: honest result-ready notification.
+     *
+     * Never claims an SMS was sent when no real gateway is configured. The
+     * returned status is persisted in the audit log:
+     *   - 'pending_provider' -> no real SMS provider configured (nothing sent)
+     *   - 'sent'             -> the configured provider accepted the message
+     *   - 'failed'           -> provider was configured but delivery failed
+     *
+     * @return array{status: string, error: ?string, driver: ?string, provider_message_id: ?string}
+     */
+    private function notifyResultReady(MedicalRecord $record, string $stage): array
+    {
+        $patient = Patient::withTrashed()->find($record->patient_id);
+        $phone = trim((string) ($patient->phone ?? ''));
+
+        if ($phone === '') {
+            return [
+                'status' => 'pending_provider',
+                'error' => 'شمارهٔ موبایل بیمار ثبت نشده است.',
+                'driver' => null,
+                'provider_message_id' => null,
+            ];
+        }
+
+        $sms = app(SmsService::class);
+
+        if (! $sms->isConfigured()) {
+            return [
+                'status' => 'pending_provider',
+                'error' => SmsService::ERROR_NOT_CONFIGURED,
+                'driver' => $sms->driver(),
+                'provider_message_id' => null,
+            ];
+        }
+
+        $message = $stage === 'images'
+            ? 'تابان: تصاویر تصویربرداری شما آماده است و در پنل بیماران قابل مشاهده است.'
+            : 'تابان: گزارش تصویربرداری شما آماده است و در پنل بیماران قابل مشاهده است.';
+
+        $result = $sms->sendScenario('result_ready', $phone, $message, [
+            'medical_record_id' => (int) $record->id,
+            'stage' => $stage,
+        ]);
+
+        $ok = ($result['ok'] ?? false) === true;
+
+        return [
+            'status' => $ok ? 'sent' : 'failed',
+            'error' => $ok ? null : ($result['error'] ?? 'ارسال پیامک ناموفق بود.'),
+            'driver' => $result['driver'] ?? $sms->driver(),
+            'provider_message_id' => $result['provider_message_id'] ?? null,
+        ];
+    }
+
+    private function resultReadyFlashMessage(string $stageLabel, string $notificationStatus): string
+    {
+        return match ($notificationStatus) {
+            'sent' => 'وضعیت مرحلهٔ ' . $stageLabel . ' ثبت شد و پیامک اطلاع‌رسانی برای بیمار ارسال شد.',
+            'failed' => 'وضعیت مرحلهٔ ' . $stageLabel . ' ثبت شد اما ارسال پیامک ناموفق بود؛ لطفاً به بیمار اطلاع دهید.',
+            'skipped_already_notified' => 'وضعیت مرحلهٔ ' . $stageLabel . ' ثبت شد؛ اطلاع‌رسانی این مرحله قبلاً انجام شده بود.',
+            default => 'وضعیت مرحلهٔ ' . $stageLabel . ' ثبت شد. (ارسال واقعی پیامک پس از پیکربندی درگاه فعال می‌شود.)',
+        };
     }
 
     /**

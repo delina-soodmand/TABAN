@@ -17,7 +17,12 @@
   ];
   $displayName = trim(($patientUser->first_name ?? '') . ' ' . ($patientUser->last_name ?? '')) ?: 'بیمار گرامی';
   $firstWordName = $patientUser->first_name ?? 'مریم';
-  $discountPercent = (int) ($onlineDiscountPercent ?? 20);
+  $showDiscount = ($showPrices ?? false) && ! ($depositOnly ?? false);
+  $depositOnly = $depositOnly ?? \App\Support\ClinicSettings::isDepositOnly();
+  $allowCancellation = $allowCancellation ?? \App\Support\ClinicSettings::allowPatientCancellation();
+  $clinicPhone = \App\Support\ClinicSettings::clinicPhonePersian();
+  $clinicPhoneTel = \App\Support\ClinicSettings::clinicPhoneTel();
+  $discountPercent = $showDiscount ? (int) ($onlineDiscountPercent ?? 20) : 0;
 
   $nextAppointment = $nextAppointment ?? (object) [
     'id' => 41,
@@ -149,11 +154,17 @@
           </div>
           <div>
             <div class="meta-item-label">نوع مراجعه</div>
-            <div class="meta-item-value">رزرو آنلاین با {{ $discountPercent }}٪ تخفیف</div>
+            <div class="meta-item-value">
+              @if($showDiscount)
+                رزرو آنلاین با {{ $discountPercent }}٪ تخفیف
+              @else
+                رزرو آنلاین (پرداخت بیعانهٔ رزرو نوبت)
+              @endif
+            </div>
           </div>
           <div>
             <div class="meta-item-label">وضعیت پرداخت</div>
-            <div class="meta-item-value">پرداخت‌شده (آنلاین)</div>
+            <div class="meta-item-value">{{ $depositOnly ? 'بیعانه پرداخت‌شده (آنلاین)' : 'پرداخت‌شده (آنلاین)' }}</div>
           </div>
         </div>
 
@@ -172,7 +183,12 @@
           <div>
             <div class="callout-title">نوبت شما در انتظار تماس پذیرش است</div>
             درخواست رزرو شما ثبت شده اما هنوز <strong>نهایی نشده است</strong>؛ پذیرش تابان تا چند ساعت آینده (در ساعات کاری) برای
-            تأیید جزئیات و هماهنگی آمادگی اسکن با شما تماس می‌گیرد. تا آن زمان نیازی به پرداخت آنلاین نیست و می‌توانید این درخواست را لغو کنید.
+            تأیید جزئیات و هماهنگی آمادگی اسکن با شما تماس می‌گیرد. تا آن زمان نیازی به پرداخت آنلاین نیست
+            @if($allowCancellation)
+              و می‌توانید این درخواست را لغو کنید.
+            @else
+              ؛ برای هماهنگی با پذیرش کلینیک به شماره <a href="tel:{{ $clinicPhoneTel }}" dir="ltr">{{ $clinicPhone }}</a> تماس بگیرید.
+            @endif
           </div>
         </div>
       @endif
@@ -207,19 +223,34 @@
         />
       @endif
 
-      {{-- 20% online discount CTA --}}
-      <section class="discount-cta" aria-labelledby="discountCtaTitle">
-        <div class="discount-cta-copy">
-          <span class="discount-cta-kicker">🎁 تخفیف ویژه رزرو آنلاین</span>
-          <h2 class="discount-cta-title" id="discountCtaTitle">{{ $discountPercent }}٪ تخفیف برای رزرو آنلاین نوبت</h2>
-          <p class="discount-cta-text">
-            خدمت را انتخاب کنید، زمان را از اسلات‌های آزاد برگزینید و بدون تماس تلفنی نوبت‌تان را نهایی کنید.
-            مبلغ تخفیف همان لحظه در فاکتور شما ثبت می‌شود.
-          </p>
-        </div>
-        <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
-           class="btn-p btn-p-white">رزرو نوبت آنلاین</a>
-      </section>
+      {{-- Online booking CTA (discount only when the clinic shows prices) --}}
+      @if($showDiscount)
+        <section class="discount-cta" aria-labelledby="discountCtaTitle">
+          <div class="discount-cta-copy">
+            <span class="discount-cta-kicker">🎁 تخفیف ویژه رزرو آنلاین</span>
+            <h2 class="discount-cta-title" id="discountCtaTitle">{{ $discountPercent }}٪ تخفیف برای رزرو آنلاین نوبت</h2>
+            <p class="discount-cta-text">
+              خدمت را انتخاب کنید، زمان را از اسلات‌های آزاد برگزینید و بدون تماس تلفنی نوبت‌تان را نهایی کنید.
+              مبلغ تخفیف همان لحظه در فاکتور شما ثبت می‌شود.
+            </p>
+          </div>
+          <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
+             class="btn-p btn-p-white">رزرو نوبت آنلاین</a>
+        </section>
+      @else
+        <section class="discount-cta" aria-labelledby="bookingCtaTitle">
+          <div class="discount-cta-copy">
+            <span class="discount-cta-kicker">💳 رزرو آنلاین نوبت</span>
+            <h2 class="discount-cta-title" id="bookingCtaTitle">نوبت‌تان را آنلاین رزرو کنید</h2>
+            <p class="discount-cta-text">
+              خدمت و زمان را انتخاب کنید و بیعانهٔ رزرو نوبت را آنلاین بپردازید. هزینهٔ نهایی بسته به بیمه و نوع خدمت در پذیرش کلینیک محاسبه می‌شود
+              و پذیرش برای راهنمایی و تأیید با شما تماس می‌گیرد.
+            </p>
+          </div>
+          <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
+             class="btn-p btn-p-white">رزرو نوبت آنلاین</a>
+        </section>
+      @endif
 
       {{-- Latest records --}}
       <section class="p-card" aria-labelledby="latestRecordsTitle">
@@ -276,10 +307,12 @@
           <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}" class="quick-link">
             <span class="quick-link-top">
               <span class="quick-icon" aria-hidden="true">✨</span>
-              <span class="discount-chip">{{ $discountPercent }}٪</span>
+              @if($showDiscount)
+                <span class="discount-chip">{{ $discountPercent }}٪</span>
+              @endif
             </span>
             <span class="quick-title">رزرو نوبت آنلاین</span>
-            <span class="quick-sub">انتخاب خدمت، زمان و پرداخت</span>
+            <span class="quick-sub">انتخاب خدمت، زمان و پرداخت بیعانه</span>
           </a>
 
           <a href="{{ Route::has('patient.appointments.index') ? route('patient.appointments.index') : '#' }}" class="quick-link">
@@ -287,7 +320,7 @@
               <span class="quick-icon" aria-hidden="true">📅</span>
             </span>
             <span class="quick-title">نوبت‌های من</span>
-            <span class="quick-sub">پیش‌رو، گذشته و لغو نوبت</span>
+            <span class="quick-sub">پیش‌رو، گذشته و هماهنگی با پذیرش</span>
           </a>
 
           <a href="{{ Route::has('patient.payments.index') ? route('patient.payments.index') : '#' }}" class="quick-link">
@@ -295,7 +328,7 @@
               <span class="quick-icon" aria-hidden="true">💳</span>
             </span>
             <span class="quick-title">پرداخت‌ها</span>
-            <span class="quick-sub">تاریخ مالی، تخفیف و استرداد</span>
+            <span class="quick-sub">تاریخ مالی و وضعیت پرداخت‌ها</span>
           </a>
         </div>
       </section>

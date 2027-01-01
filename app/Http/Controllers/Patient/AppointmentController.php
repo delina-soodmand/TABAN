@@ -2,18 +2,17 @@
 
 namespace App\Http\Controllers\Patient;
 
-use App\Enums\AppointmentStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
-use App\Models\AppointmentStatusHistory;
-use App\Models\AuditLog;
 use App\Models\CancellationPolicy;
-use App\Models\DiscountRedemption;
 use App\Models\Payment;
 use App\Models\Refund;
+use App\Services\Booking\AppointmentCancellationService;
 use App\Services\Booking\AppointmentPresenter;
+use App\Services\Booking\BookingLockHelper;
+use App\Support\ClinicSettings;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -32,8 +31,11 @@ use Illuminate\View\View;
  */
 class AppointmentController extends Controller
 {
-    public function __construct(private readonly AppointmentPresenter $presenter)
-    {
+    public function __construct(
+        private readonly AppointmentPresenter $presenter,
+        private readonly AppointmentCancellationService $cancellations,
+        private readonly BookingLockHelper $locks,
+    ) {
     }
 
     public function index(Request $request): View
@@ -83,14 +85,24 @@ class AppointmentController extends Controller
         $policy = CancellationPolicy::query()->where('is_active', true)->orderBy('id')->first();
         $hours = $policy !== null ? max(0, (int) $policy->free_cancellation_before_hours) : 24;
 
-        $cancellationPolicy = 'لغو نوبت تا ' . Money::toPersianDigits($hours)
-            . ' ساعت قبل از زمان نوبت رایگان است و در صورت پرداخت آنلاین، کل مبلغ به حساب شما بازمی‌گردد. پس از پایان این مهلت، لغو نوبت مشمول کسر هزینه طبق قوانین کلینیک است.';
+        $allowCancellation = ClinicSettings::allowPatientCancellation();
+        $showPrices = ClinicSettings::showServicePrices();
+        $depositOnly = ClinicSettings::isDepositOnly();
+
+        $cancellationPolicy = $allowCancellation
+            ? ('لغو نوبت تا ' . Money::toPersianDigits($hours)
+                . ' ساعت قبل از زمان نوبت رایگان است و در صورت پرداخت آنلاین، کل مبلغ به حساب شما بازمی‌گردد. پس از پایان این مهلت، لغو نوبت مشمول کسر هزینه طبق قوانین کلینیک است.')
+            : ('لغو نوبت و استرداد وجه به‌صورت آنلاین فعال نیست؛ برای هماهنگی یا لغو نوبت با پذیرش کلینیک به شماره '
+                . ClinicSettings::clinicPhonePersian() . ' تماس بگیرید.');
 
         return view('patient.appointments.index', [
             'upcomingAppointments' => $upcomingAppointments,
             'pastAppointments' => $pastAppointments,
             'cancellationPolicy' => $cancellationPolicy,
             'upcomingCount' => $upcomingAppointments->count(),
+            'allowCancellation' => $allowCancellation,
+            'showPrices' => $showPrices,
+            'depositOnly' => $depositOnly,
         ]);
     }
 
@@ -99,6 +111,13 @@ class AppointmentController extends Controller
      */
     public function cancel(Request $request, int $appointment): RedirectResponse
     {
+        // Real clinic rule: patients cannot cancel appointments or request a
+        // refund online. Reception handles cancellations by phone.
+        if (! ClinicSettings::allowPatientCancellation()) {
+            return redirect()->route('patient.appointments.index')
+                ->with('error', 'لغو نوبت و استرداد وجه به‌صورت آنلاین فعال نیست؛ لطفاً با پذیرش کلینیک تماس بگیرید.');
+        }
+
         $patientId = (int) Auth::guard('patient')->id();
 
         $validated = $request->validate([
@@ -126,13 +145,20 @@ class AppointmentController extends Controller
         $reasonText = 'لغو توسط بیمار — ' . ($reasonLabels[$reasonKey] ?? 'سایر');
 
         $result = DB::transaction(function () use ($appointment, $patientId, $reasonText): array {
-            $model = Appointment::query()
+            $preview = Appointment::query()
                 ->where('patient_id', $patientId)
                 ->whereKey($appointment)
-                ->lockForUpdate()
                 ->first();
 
-            if ($model === null) {
+            if ($preview === null) {
+                return ['status' => 'not_found'];
+            }
+
+            // Canonical lock order shared by EVERY booking/reschedule/cancel flow:
+            // patient -> service -> device -> doctor -> appointment.
+            $model = $this->locks->lockForAppointment($preview);
+
+            if ($model === null || (int) $model->patient_id !== $patientId) {
                 return ['status' => 'not_found'];
             }
 
@@ -161,32 +187,11 @@ class AppointmentController extends Controller
                 return ['status' => 'blocked', 'message' => 'مهلت نگه‌داشتن این نوبت به پایان رسیده است.'];
             }
 
-            $model->status = AppointmentStatus::CANCELLED;
-            $model->cancelled_at = now();
-            $model->cancelled_by_staff_user_id = null;
-            $model->cancellation_reason = mb_substr($reasonText, 0, 255);
-            $model->hold_expires_at = null;
-            $model->save();
-
-            AppointmentStatusHistory::query()->create([
-                'appointment_id' => $model->id,
-                'old_status' => $oldStatus,
-                'new_status' => AppointmentStatus::CANCELLED->value,
-                'changed_by_staff_user_id' => null,
-                'note' => $reasonText,
-            ]);
-
-            // Any unpaid payment for this appointment can no longer be completed.
-            $cancelledPending = Payment::query()
-                ->where('appointment_id', $model->id)
-                ->where('status', PaymentStatus::PENDING->value)
-                ->update(['status' => PaymentStatus::CANCELLED->value]);
-
-            // Free the usage-limit slot of any recorded online discount.
-            DiscountRedemption::query()->where('appointment_id', $model->id)->delete();
-
-            // Refund for paid ONLINE (gateway) payments, per cancellation policy.
+            // Refund plan for paid ONLINE (gateway) payments, per cancellation policy.
+            // Rows are created only after the cancellation itself succeeds.
+            $refundPlan = [];
             $refundTotal = 0.0;
+
             $paidPayments = Payment::query()
                 ->where('appointment_id', $model->id)
                 ->where('status', PaymentStatus::PAID->value)
@@ -201,6 +206,7 @@ class AppointmentController extends Controller
 
                 $freeHours = $policy !== null ? max(0, (int) $policy->free_cancellation_before_hours) : $deadlineHours;
                 $eligible = now()->lte($model->starts_at->copy()->subHours($freeHours));
+                $refundReason = 'لغو نوبت توسط بیمار — استرداد طبق قانون لغو';
 
                 foreach ($paidPayments as $payment) {
                     $alreadyReserved = (float) Refund::query()
@@ -229,34 +235,48 @@ class AppointmentController extends Controller
                     }
 
                     if ($refundAmount > 0.0) {
-                        Refund::query()->create([
+                        $refundPlan[] = [
                             'payment_id' => $payment->id,
                             'amount' => $refundAmount,
-                            'status' => RefundStatus::PENDING->value,
-                            'reason' => 'لغو نوبت توسط بیمار — استرداد طبق قانون لغو',
-                        ]);
-
+                            'reason' => $refundReason,
+                        ];
                         $refundTotal += $refundAmount;
                     }
                 }
             }
 
-            AuditLog::query()->create([
+            // Single transactional source of truth: locks, guards, status update,
+            // pending payments -> cancelled, discount quota cleanup, history + audit.
+            $cancelOutcome = $this->cancellations->cancel($model, [
                 'staff_user_id' => null,
+                'reason' => $reasonText,
+                'note' => $reasonText,
+                'allowed_from' => ['pending', 'awaiting_call', 'confirmed'],
+                'audit_action' => 'patient.appointment_cancelled',
+                'audit_old_values' => ['status' => $oldStatus, 'hold_expires_at' => null],
+                'audit_new_values' => [
+                    'refund_pending_rial' => $refundTotal,
+                ],
                 'patient_id' => $patientId,
-                'action' => 'patient.appointment_cancelled',
-                'auditable_type' => Appointment::class,
-                'auditable_id' => $model->id,
                 'ip_address' => request()->ip(),
                 'user_agent' => mb_substr((string) request()->userAgent(), 0, 500),
-                'old_values' => ['status' => $oldStatus, 'hold_expires_at' => null],
-                'new_values' => [
-                    'status' => AppointmentStatus::CANCELLED->value,
-                    'cancellation_reason' => $reasonText,
-                    'refund_pending_rial' => $refundTotal,
-                    'pending_payments_cancelled' => (int) $cancelledPending,
-                ],
             ]);
+
+            if (! ($cancelOutcome['cancelled'] ?? false)) {
+                return [
+                    'status' => 'blocked',
+                    'message' => (string) ($cancelOutcome['message'] ?? 'امکان لغو این نوبت وجود ندارد.'),
+                ];
+            }
+
+            foreach ($refundPlan as $row) {
+                Refund::query()->create([
+                    'payment_id' => $row['payment_id'],
+                    'amount' => $row['amount'],
+                    'status' => RefundStatus::PENDING->value,
+                    'reason' => $row['reason'],
+                ]);
+            }
 
             return ['status' => 'ok', 'refund' => $refundTotal];
         });

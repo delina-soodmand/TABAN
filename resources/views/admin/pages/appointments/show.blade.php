@@ -5,6 +5,7 @@
 @section('page_subtitle', 'کد نوبت: ' . $appointment->booking_code)
 
 @section('page_actions')
+  <a href="{{ route('admin.appointments.slip', $appointment) }}" target="_blank" rel="noopener" class="btn btn-taban-soft">چاپ برگه نوبت</a>
   <a href="{{ route('admin.appointments.index') }}" class="btn btn-taban-soft">بازگشت به صف نوبت‌ها</a>
 @endsection
 
@@ -129,7 +130,12 @@
       <div class="surface-card mb-3">
         <div class="surface-card-header">
           <h2 class="surface-card-title">جزئیات نوبت</h2>
-          <x-admin.status-badge :status="$appointment->status" type="appointment" />
+          <div class="d-flex align-items-center gap-1 flex-wrap">
+            @if($appointment->is_emergency_slot ?? false)
+              <span class="status-pill status-danger">🚨 اورژانسی</span>
+            @endif
+            <x-admin.status-badge :status="$appointment->status" type="appointment" />
+          </div>
         </div>
 
         <div class="row g-3">
@@ -143,7 +149,13 @@
           </div>
           <div class="col-6 col-md-4">
             <div class="text-muted small mb-1">اولویت</div>
-            <div>{{ $priorityLabel }}</div>
+            <div>
+              @if($appointment->is_emergency_slot ?? false)
+                <span class="status-pill status-danger">اورژانسی (پذیرش)</span>
+              @else
+                {{ $priorityLabel }}
+              @endif
+            </div>
           </div>
           <div class="col-6 col-md-4">
             <div class="text-muted small mb-1">شروع نوبت</div>
@@ -182,6 +194,10 @@
           <div class="col-6 col-md-3">
             <div class="text-muted small mb-1">مبلغ نهایی</div>
             <div class="fw-bold">{{ $formatMoney($appointment->final_price_snapshot, $appointment->currency) }}</div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="text-muted small mb-1">بیعانه</div>
+            <div>{{ $formatMoney($appointment->deposit_snapshot, $appointment->currency) }}</div>
           </div>
           @if((float) $appointment->discount_amount > 0)
             <div class="col-6 col-md-3">
@@ -299,6 +315,102 @@
     </div>
 
     <div class="col-12 col-xl-4">
+
+      {{-- Reschedule appointment (collapsible) --}}
+      @if($canManage && ! $isCancelled && ! $isCompleted && $currentStatusValue !== 'no_show')
+        @php
+          $rescheduleHasErrors = $errors->hasAny(['booking_date', 'booking_date_jalali', 'start_time', 'device_id', 'doctor_profile_id', 'reason']);
+          $currentDateJalali = \App\Support\JalaliDate::toJalaliString($appointment->starts_at, 'Y/m/d');
+          $rescheduleDateGregorian = old('booking_date', $appointment->starts_at?->format('Y-m-d'));
+          $rescheduleDateJalali = $rescheduleDateGregorian
+            ? \App\Support\JalaliDate::toJalaliString($rescheduleDateGregorian, 'Y/m/d')
+            : $currentDateJalali;
+          $rescheduleTime = old('start_time', $appointment->starts_at?->format('H:i'));
+        @endphp
+        <details class="surface-card mb-3" @if($rescheduleHasErrors) open @endif>
+          <summary class="surface-card-header" style="cursor:pointer;">
+            <h2 class="surface-card-title mb-0">جابه‌جایی زمان نوبت</h2>
+            <span class="status-pill status-neutral">پیشنهاد تغییر زمان</span>
+          </summary>
+          <div class="pt-2">
+            <form method="POST" action="{{ route('admin.appointments.reschedule', $appointment) }}">
+              @csrf
+              @method('PATCH')
+
+              <label class="form-label small text-muted mb-1" for="reschedule_date_jalali">تاریخ جدید — شمسی (الزامی)</label>
+              <input type="text"
+                     id="reschedule_date_jalali"
+                     value="{{ $rescheduleDateJalali }}"
+                     class="form-control mb-1 @error('booking_date') is-invalid @enderror @error('booking_date_jalali') is-invalid @enderror"
+                     data-jalali-picker
+                     data-target="#reschedule_booking_date"
+                     data-min-today="true"
+                     autocomplete="off"
+                     placeholder="۱۴۰۵/۱۰/۱۱">
+              <input type="hidden" id="reschedule_booking_date" name="booking_date" value="{{ $rescheduleDateGregorian }}">
+              @error('booking_date')
+                <div class="text-danger small mb-2">{{ $message }}</div>
+              @enderror
+              @error('booking_date_jalali')
+                <div class="text-danger small mb-2">{{ $message }}</div>
+              @enderror
+
+              <label class="form-label small text-muted mb-1" for="reschedule_start_time">ساعت شروع جدید (الزامی)</label>
+              <input type="time"
+                     id="reschedule_start_time"
+                     name="start_time"
+                     value="{{ $rescheduleTime }}"
+                     class="form-control mb-2 @error('start_time') is-invalid @enderror"
+                     required>
+              @error('start_time')
+                <div class="text-danger small mb-2">{{ $message }}</div>
+              @enderror
+
+              <label class="form-label small text-muted mb-1" for="reschedule_device_id">دستگاه (اختیاری)</label>
+              <select id="reschedule_device_id" name="device_id" class="form-select mb-2 @error('device_id') is-invalid @enderror">
+                <option value="">بدون تغییر (فعلی: {{ $device?->name ?? 'بدون دستگاه' }})</option>
+                @foreach($rescheduleDevices ?? [] as $rescheduleDevice)
+                  <option value="{{ $rescheduleDevice->id }}" @selected((string) old('device_id') === (string) $rescheduleDevice->id)>
+                    {{ $rescheduleDevice->name }} ({{ $rescheduleDevice->type }})
+                  </option>
+                @endforeach
+              </select>
+              @error('device_id')
+                <div class="text-danger small mb-2">{{ $message }}</div>
+              @enderror
+
+              <label class="form-label small text-muted mb-1" for="reschedule_doctor_profile_id">پزشک (اختیاری)</label>
+              <select id="reschedule_doctor_profile_id" name="doctor_profile_id" class="form-select mb-2 @error('doctor_profile_id') is-invalid @enderror">
+                <option value="">بدون تغییر (فعلی: {{ $doctorName ?: 'بدون پزشک' }})</option>
+                @foreach($rescheduleDoctors ?? [] as $rescheduleDoctor)
+                  <option value="{{ $rescheduleDoctor->id }}" @selected((string) old('doctor_profile_id') === (string) $rescheduleDoctor->id)>
+                    {{ $rescheduleDoctor->staff_user->name ?? ('پزشک #' . $rescheduleDoctor->id) }}@if($rescheduleDoctor->specialty) — {{ $rescheduleDoctor->specialty }} @endif
+                  </option>
+                @endforeach
+              </select>
+              @error('doctor_profile_id')
+                <div class="text-danger small mb-2">{{ $message }}</div>
+              @enderror
+
+              <label class="form-label small text-muted mb-1" for="reschedule_reason">دلیل جابه‌جایی (اختیاری)</label>
+              <textarea id="reschedule_reason"
+                        name="reason"
+                        rows="2"
+                        maxlength="500"
+                        class="form-control mb-2 @error('reason') is-invalid @enderror"
+                        placeholder="مثلاً: درخواست بیمار برای ساعت دیرتر">{{ old('reason') }}</textarea>
+              @error('reason')
+                <div class="text-danger small mb-2">{{ $message }}</div>
+              @enderror
+
+              <button type="submit" class="btn btn-taban-primary w-100">جابه‌جایی نوبت</button>
+              <div class="text-muted mt-2" style="font-size: 11.5px;">
+                مدت خدمت حفظ می‌شود و تداخل دستگاه، پزشک، خدمت و نوبت‌های همان بیمار سمت سرور بررسی می‌شود.
+              </div>
+            </form>
+          </div>
+        </details>
+      @endif
 
       {{-- Confirm admission phone call --}}
       <div class="surface-card mb-3">
@@ -441,3 +553,11 @@
     </div>
   </div>
 @endsection
+
+@push('styles')
+  <link rel="stylesheet" href="{{ asset('admin/css/jalali-picker.css') }}">
+@endpush
+
+@push('scripts')
+  <script src="{{ asset('admin/js/jalali-picker.js') }}"></script>
+@endpush

@@ -14,6 +14,8 @@
   $isActive = fn (string $prefix) => str_starts_with($currentRoute, $prefix) ? 'is-active' : '';
   $patientUnreadRecords = $unreadRecordsCount ?? null;
   $patientUpcomingCount = $upcomingCount ?? null;
+  // Real clinic rule: no 20% discount promo when prices/discounts are hidden.
+  $navShowDiscount = \App\Support\ClinicSettings::showServicePrices() && ! \App\Support\ClinicSettings::isDepositOnly();
 @endphp
 
 <aside id="patientSidebar" class="patient-sidebar" aria-label="منوی پنل کاربری تابان">
@@ -64,7 +66,11 @@
         <span class="side-link-icon" aria-hidden="true">✨</span>
         <span>رزرو نوبت آنلاین</span>
       </span>
-      <span class="side-badge">۲۰٪ تخفیف</span>
+      @if($navShowDiscount)
+        <span class="side-badge">۲۰٪ تخفیف</span>
+      @else
+        <span class="side-link-dot"></span>
+      @endif
     </a>
 
     <div class="nav-group-label">پرونده و مالی</div>
@@ -104,13 +110,22 @@
     </a>
   </nav>
 
-  {{-- Online booking discount promo --}}
-  <div class="sidebar-promo">
-    <div class="sidebar-promo-title">۲۰٪ تخفیف رزرو آنلاین</div>
-    <div class="sidebar-promo-text">نوبت‌تان را آنلاین رزرو کنید و هزینه خدمت را با تخفیف ویژه پرداخت کنید.</div>
-    <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
-       class="btn-p btn-p-sm btn-p-white w-100">رزرو نوبت آنلاین</a>
-  </div>
+  {{-- Online booking promo (only when the clinic shows prices/discounts) --}}
+  @if($navShowDiscount)
+    <div class="sidebar-promo">
+      <div class="sidebar-promo-title">۲۰٪ تخفیف رزرو آنلاین</div>
+      <div class="sidebar-promo-text">نوبت‌تان را آنلاین رزرو کنید و هزینه خدمت را با تخفیف ویژه پرداخت کنید.</div>
+      <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
+         class="btn-p btn-p-sm btn-p-white w-100">رزرو نوبت آنلاین</a>
+    </div>
+  @else
+    <div class="sidebar-promo">
+      <div class="sidebar-promo-title">رزرو آنلاین نوبت</div>
+      <div class="sidebar-promo-text">نوبت‌تان را آنلاین رزرو کنید؛ پرداخت آنلاین به‌صورت بیعانهٔ رزرو نوبت است.</div>
+      <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
+         class="btn-p btn-p-sm btn-p-white w-100">رزرو نوبت آنلاین</a>
+    </div>
+  @endif
 
   {{-- Reception contact (same number as public/frontend/taban-contact) --}}
   <div class="sidebar-help">
@@ -155,7 +170,7 @@
 
   <a href="{{ Route::has('patient.appointments.create') ? route('patient.appointments.create') : '#' }}"
      class="bottom-nav-item bottom-nav-cta {{ $isActive('patient.appointments.create') }}"
-     aria-label="رزرو نوبت آنلاین با ۲۰ درصد تخفیف"
+     aria-label="{{ $navShowDiscount ? 'رزرو نوبت آنلاین با ۲۰ درصد تخفیف' : 'رزرو نوبت آنلاین' }}"
      @if($isActive('patient.appointments.create')) aria-current="page" @endif>
     <span class="bn-icon" aria-hidden="true">＋</span>
     <span>رزرو</span>

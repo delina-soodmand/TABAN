@@ -25,6 +25,9 @@
     $selectedStatus = old('initial_status', 'confirmed');
     $selectedPriority = old('priority', 'normal');
     $selectedInsuranceId = old('patient_insurance_id');
+    $selectedEmergency = (bool) old('is_emergency_slot', false);
+    $depositOnly = $depositOnly ?? \App\Support\ClinicSettings::isDepositOnly();
+    $emergencySlotsPerDay = $emergencySlotsPerDay ?? \App\Support\ClinicSettings::emergencySlotsPerDay();
 
     // Prefill the Jalali field from old('booking_date_jalali') or, if only the
     // hidden Gregorian old('booking_date') survived a validation redirect,
@@ -107,6 +110,11 @@
   </div>
 
   {{-- ================= Step 2: appointment details ================= --}}
+  @if($depositOnly)
+    <div class="alert alert-info py-2 small mb-3">
+      حالت پرداخت کلینیک <strong>«فقط بیعانه» (deposit_only)</strong> است؛ در رزرو آنلاین تنها بیعانهٔ خدمت دریافت می‌شود و تخفیف ۲۰٪ اعمال نمی‌گردد.
+    </div>
+  @endif
   <form method="POST" action="{{ route('admin.appointments.store') }}" class="surface-card" id="adminAppointmentForm">
     @csrf
 
@@ -272,6 +280,28 @@
         @enderror
       </div>
 
+      {{-- Emergency priority slot (reception / ER referral) --}}
+      <div class="col-12 col-md-4">
+        <div class="form-check mt-4 pt-2">
+          <input type="checkbox"
+                 class="form-check-input @error('is_emergency_slot') is-invalid @enderror"
+                 id="is_emergency_slot"
+                 name="is_emergency_slot"
+                 value="1"
+                 @checked($selectedEmergency)>
+          <label class="form-check-label fw-semibold" for="is_emergency_slot">
+            نوبت اورژانسی (پذیرش)
+          </label>
+          @error('is_emergency_slot')
+            <div class="text-danger small mt-1">{{ $message }}</div>
+          @enderror
+          <div class="form-text">
+            با تیک زدن این گزینه، نوبت با اولویت «فوری» ثبت می‌شود و در فهرست و تقویم با نشان «اورژانسی» نمایش داده می‌شود.
+            ظرفیت اورژانسی روزانه: {{ \App\Support\PersianDigits::toPersian((string) $emergencySlotsPerDay) }} نوبت.
+          </div>
+        </div>
+      </div>
+
       {{-- Booking source --}}
       <div class="col-12 col-md-4">
         <label for="booking_source" class="form-label small text-muted mb-1">منبع ثبت نوبت (الزامی)</label>
@@ -320,6 +350,9 @@
         @elseif($patientInsurances->isEmpty())
           <div class="form-text">این بیمار بیمه ذخیره‌شده‌ای ندارد.</div>
         @endif
+        <div class="form-text">
+          برای نوبت بیمه‌ای، کد رهگیری نسخه/ارجاع یا در صورت ثبت استثنا، توضیح در «یادداشت داخلی پرسنل» الزامی است.
+        </div>
       </div>
 
       {{-- Referral code --}}

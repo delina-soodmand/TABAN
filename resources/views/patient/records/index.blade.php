@@ -10,6 +10,9 @@
 @endsection
 
 @php
+  $downloadExpiryDays = $downloadExpiryDays ?? \App\Support\ClinicSettings::recordDownloadExpiryDays();
+  $clinicPhone = $clinicPhone ?? \App\Support\ClinicSettings::clinicPhonePersian();
+  $clinicPhoneTel = $clinicPhoneTel ?? \App\Support\ClinicSettings::clinicPhoneTel();
   // ---------------------------------------------------------------------
   // Placeholder data — replace with: $records
   // Only records with medical_records.is_visible_to_patient = true AND
@@ -66,7 +69,8 @@
     <div>
       <div class="callout-title">پرونده تصویربرداری شما، محرمانه و امن است</div>
       گزارش‌ها فقط پس از تأیید و انتشار پزشک نمایش داده می‌شوند. دانلود فایل‌ها از طریق <strong>لینک امضاشده و موقت (Signed URL)</strong> است که
-      پس از ۱۵ دقیقه منقضی می‌شود و هر دانلود در لاگ حسابرسی ثبت می‌گردد. گزارش تصویربرداری جایگزین ویزیت پزشک نیست.
+      پس از ۱۵ دقیقه منقضی می‌شود و هر دانلود در لاگ حسابرسی ثبت می‌گردد. مهلت دانلود هر جواب <strong>{{ \App\Support\PersianDigits::toPersian((string) $downloadExpiryDays) }} روز</strong> پس از انتشار است
+      و ورود به این بخش تنها با رمز یک‌بارمصرف پیامکی (OTP) انجام می‌شود. گزارش تصویربرداری جایگزین ویزیت پزشک نیست.
     </div>
   </div>
 
@@ -92,8 +96,45 @@
                 @if(!empty($record->appointment_code)) · کد نوبت: <span dir="ltr">{{ $record->appointment_code }}</span> @endif
               </div>
             </div>
-            <span class="status-pill status-ok">منتشر شده</span>
+            <div class="d-flex align-items-center gap-1 flex-wrap">
+              @if(!empty($record->images_ready))
+                <span class="status-pill status-ok">مرحله ۱: تصاویر آماده</span>
+              @endif
+              @if(!empty($record->report_ready))
+                <span class="status-pill status-ok">مرحله ۲: گزارش آماده</span>
+              @endif
+              <span class="status-pill status-ok">منتشر شده</span>
+            </div>
           </div>
+
+          @if(!empty($record->images_ready_at_label) || !empty($record->report_ready_at_label))
+            <div class="record-meta mb-2">
+              @if(!empty($record->images_ready_at_label))
+                <span>🖼️ آمادگی تصاویر (مرحله ۱): {{ $record->images_ready_at_label }}</span>
+              @endif
+              @if(!empty($record->report_ready_at_label))
+                <span> · 📝 آمادگی گزارش (مرحله ۲): {{ $record->report_ready_at_label }}</span>
+              @endif
+            </div>
+          @endif
+
+          @if(!empty($record->download_expires_at_label))
+            @if($record->is_expired ?? false)
+              <div class="callout callout-warn">
+                <span class="callout-icon" aria-hidden="true">⌛</span>
+                <div>
+                  <div class="callout-title">مهلت دانلود به پایان رسیده است</div>
+                  مهلت {{ \App\Support\PersianDigits::toPersian((string) $downloadExpiryDays) }} روزهٔ دانلود این جواب در {{ $record->download_expires_at_label }} به پایان رسیده است؛ برای دریافت مجدد با پذیرش کلینیک به شماره
+                  <a href="tel:{{ $clinicPhoneTel }}" dir="ltr">{{ $clinicPhone }}</a> تماس بگیرید.
+                </div>
+              </div>
+            @else
+              <div class="signed-note">
+                <span aria-hidden="true">⏳</span>
+                <span>مهلت دانلود این جواب تا {{ $record->download_expires_at_label }} است ({{ \App\Support\PersianDigits::toPersian((string) ($record->remaining_days ?? 0)) }} روز دیگر).</span>
+              </div>
+            @endif
+          @endif
 
           @if(!empty($record->summary))
             <details class="record-more">
@@ -123,12 +164,16 @@
                       <span class="file-size">{{ $file->size_label }}</span>
                     </span>
                   </div>
-                  <a href="{{ $downloadUrl }}"
-                     class="btn-p btn-p-sm btn-p-primary"
-                     @if($downloadUrl === '#') data-download-placeholder aria-disabled="true" @endif
-                     rel="nofollow">
-                    ⬇️ دانلود
-                  </a>
+                  @if($record->is_expired ?? false)
+                    <span class="btn-p btn-p-sm btn-p-soft" aria-disabled="true">مهلت دانلود تمام شده</span>
+                  @else
+                    <a href="{{ $downloadUrl }}"
+                       class="btn-p btn-p-sm btn-p-primary"
+                       @if($downloadUrl === '#') data-download-placeholder aria-disabled="true" @endif
+                       rel="nofollow">
+                      ⬇️ دانلود
+                    </a>
+                  @endif
                 </div>
               @endforeach
             </div>

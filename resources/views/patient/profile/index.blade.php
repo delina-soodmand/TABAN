@@ -13,6 +13,8 @@
     'first_name' => 'مریم',
     'last_name' => 'رضایی',
     'national_code' => '0079••••42',
+    'is_foreign' => false,
+    'passport_number' => null,
     'phone' => '0912•••4321',
     'email' => 'maryam.rz@example.com',
     'birth_date_label' => '۱۳۸۰/۰۷/۰۷',
@@ -129,7 +131,26 @@
             <label class="form-label" for="nationalCode">کد ملی</label>
             <input type="text" class="form-control" id="nationalCode" name="national_code" dir="ltr"
                    value="{{ $patientUser->national_code ?? '' }}" readonly aria-describedby="nationalCodeHint">
-            <p class="form-hint" id="nationalCodeHint">برای اصلاح کد ملی با پذیرش تماس بگیرید.</p>
+            <p class="form-hint" id="nationalCodeHint">
+              @if($patientUser->is_foreign ?? false)
+                برای اتباع خارجی، شماره پاسپورت ملاک است؛ برای اصلاح کد ملی با پذیرش تماس بگیرید.
+              @else
+                برای اصلاح کد ملی با پذیرش تماس بگیرید.
+              @endif
+            </p>
+          </div>
+          <div class="field">
+            <label class="form-label" for="passportNumber">شماره پاسپورت (اتباع خارجی)</label>
+            <input type="text" class="form-control" id="passportNumber" name="passport_number" dir="ltr"
+                   value="{{ old('passport_number', $patientUser->passport_number ?? '') }}"
+                   maxlength="20" placeholder="A1234567" autocomplete="off" aria-describedby="passportHint">
+            <p class="form-hint" id="passportHint">اگر اتباع خارجی هستید، شماره پاسپورت (۶ تا ۲۰ کاراکتر انگلیسی، رقم یا خط تیره) الزامی است.</p>
+          </div>
+          <div class="field">
+            <label class="check-row" for="isForeign">
+              <input type="checkbox" id="isForeign" name="is_foreign" value="1" @checked(old('is_foreign', $patientUser->is_foreign ?? false))>
+              <span>اتباع خارجی (دارای شماره پاسپورت) — به‌جای کد ملی، شماره پاسپورت ملاک است.</span>
+            </label>
           </div>
           <div class="field">
             <label class="form-label" for="phone">شماره موبایل (نام کاربری ورود)</label>
@@ -143,9 +164,12 @@
                    value="{{ $patientUser->email ?? '' }}" placeholder="name@example.com">
           </div>
           <div class="field">
-            <label class="form-label" for="birthDate">تاریخ تولد</label>
+            <label class="form-label" for="birthDate">تاریخ تولد (شمسی)</label>
             <input type="text" class="form-control" id="birthDate" name="birth_date"
-                   value="{{ $patientUser->birth_date_label ?? '' }}" placeholder="۱۳۸۰/۰۷/۰۷">
+                   value="{{ $patientUser->birth_date_label ?? '' }}"
+                   data-jalali-picker
+                   autocomplete="off"
+                   placeholder="۱۳۸۰/۰۷/۰۷">
           </div>
           <div class="field">
             <label class="form-label" for="gender">جنسیت</label>
@@ -341,3 +365,11 @@
     </section>
   </div>
 @endsection
+
+@push('styles')
+  <link rel="stylesheet" href="{{ asset('admin/css/jalali-picker.css') }}">
+@endpush
+
+@push('scripts')
+  <script src="{{ asset('admin/js/jalali-picker.js') }}"></script>
+@endpush

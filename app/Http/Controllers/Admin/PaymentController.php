@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use App\Models\Appointment;
+use App\Models\ClinicSetting;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Support\PersianDigits;
@@ -313,21 +314,22 @@ class PaymentController extends Controller
         $appointment = $payment->appointment;
         $patient = $appointment?->patient;
 
-        $processed = 0.0;
-        $pending = 0.0;
+        $processed = 0;
+        $pending = 0;
 
         foreach ($payment->refunds as $refund) {
             $statusValue = $refund->status instanceof \BackedEnum ? $refund->status->value : (string) $refund->status;
 
             if ($statusValue === RefundStatus::PROCESSED->value) {
-                $processed += (float) $refund->amount;
+                $processed += (int) $refund->amount;
             } elseif ($statusValue === RefundStatus::PENDING->value) {
-                $pending += (float) $refund->amount;
+                $pending += (int) $refund->amount;
             }
         }
 
-        $refundableRial = max(0.0, (float) $payment->amount - $processed - $pending);
-        $refundableToman = (int) floor($refundableRial / 10);
+        // Exact integer Rial arithmetic (no float drift) for refundable balance.
+        $refundableRial = max(0, (int) $payment->amount - $processed - $pending);
+        $refundableToman = intdiv($refundableRial, 10);
 
         $staff = auth('staff')->user();
         $canManageRefunds = $staff !== null
@@ -357,108 +359,249 @@ class PaymentController extends Controller
     }
 
     /**
+     * GET /admin/payments/{payment}/receipt — standalone printable payment receipt.
+     *
+     * Renders resources/views/admin/pages/payments/receipt.blade.php (A4 RTL, @media print).
+     * Amounts are stored in IRR and printed in Toman (Rials / 10).
+     */
+    public function receipt(Payment $payment): View
+    {
+        $payment->load([
+            'appointment' => static function ($q): void {
+                $q->with([
+                    'patient' => static fn ($pq) => $pq->withTrashed(),
+                    'service' => static fn ($sq) => $sq->withTrashed(),
+                    'clinic_branch',
+                ]);
+            },
+            'recorded_by_staff_user',
+            'refunds' => static fn ($q) => $q->orderByDesc('id'),
+        ]);
+
+        $appointment = $payment->appointment;
+        $patient = $appointment?->patient;
+
+        $processed = 0;
+        $pending = 0;
+
+        foreach ($payment->refunds as $refund) {
+            $refundStatus = $refund->status instanceof \BackedEnum ? $refund->status->value : (string) $refund->status;
+
+            if ($refundStatus === RefundStatus::PROCESSED->value) {
+                $processed += (int) $refund->amount;
+            } elseif ($refundStatus === RefundStatus::PENDING->value) {
+                $pending += (int) $refund->amount;
+            }
+        }
+
+        $paidToman = $this->toToman((int) $payment->amount, (string) $payment->currency);
+        $processedToman = $this->toToman($processed, (string) $payment->currency);
+        $pendingToman = $this->toToman($pending, (string) $payment->currency);
+
+        $clinicName = ClinicSetting::query()->where('key', 'clinic_name')->value('value');
+        $clinicName = is_string($clinicName) && trim($clinicName) !== ''
+            ? trim($clinicName)
+            : 'مرکز تصویربرداری پزشکی تابان';
+
+        $paymentStatusValue = $payment->status instanceof \BackedEnum ? $payment->status->value : (string) $payment->status;
+
+        return view('admin.pages.payments.receipt', [
+            'payment' => $payment,
+            'appointment' => $appointment,
+            'patient' => $patient,
+            'paidToman' => $paidToman,
+            'processedToman' => $processedToman,
+            'pendingToman' => $pendingToman,
+            'receiptNumber' => 'PAY-' . str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT),
+            'paymentStatusValue' => $paymentStatusValue,
+            'clinicName' => $clinicName,
+            'methodLabels' => $this->methodLabels(),
+            'typeLabels' => $this->typeLabels(),
+            'statusLabels' => $this->statusLabels(),
+        ]);
+    }
+
+    /**
+     * Convert a stored amount to Toman (IRR rows are divided by 10).
+     */
+    private function toToman(int|float $amount, string $currency = 'IRR'): int
+    {
+        return strtoupper($currency) === 'IRR'
+            ? intdiv((int) $amount, 10)
+            : (int) $amount;
+    }
+
+    /**
      * POST /admin/payments/{payment}/refunds
      * Creates a pending refund (idempotent per request_token).
+     *
+     * H-01 / H-02: everything happens inside ONE DB::transaction on the locked
+     * payment row (payments -> refunds lock order), using exact integer Rial
+     * arithmetic; the audit log row is written in the same transaction.
      */
     public function storeRefund(Request $request, Payment $payment): RedirectResponse
     {
         $request->merge([
             'amount_toman' => PersianDigits::toLatin(trim((string) $request->input('amount_toman', ''))),
             'gateway_refund_id' => trim((string) $request->input('gateway_refund_id', '')) ?: null,
+            'request_token' => trim((string) $request->input('request_token', '')),
         ]);
 
         $validated = $request->validate([
-            'amount_toman' => ['required', 'numeric', 'min:1', 'max:100000000000'],
+            // Integer Toman only — converted to integer Rials by string math (no float).
+            'amount_toman' => ['required', 'numeric', 'regex:/^\d+$/'],
             'reason' => ['required', 'string', 'min:3', 'max:255'],
             'gateway_refund_id' => ['nullable', 'string', 'max:100'],
             'request_token' => ['required', 'string', 'max:64'],
         ], [
             'amount_toman.required' => 'مبلغ استرداد را به تومان وارد کنید.',
-            'amount_toman.numeric' => 'مبلغ استرداد باید عدد باشد.',
-            'amount_toman.min' => 'مبلغ استرداد باید حداقل ۱ تومان باشد.',
+            'amount_toman.numeric' => 'مبلغ استرداد باید عدد صحیح به تومان باشد.',
+            'amount_toman.regex' => 'مبلغ استرداد باید عدد صحیح به تومان باشد.',
             'reason.required' => 'دلیل استرداد را بنویسید.',
             'reason.min' => 'دلیل استرداد باید حداقل ۳ کاراکتر باشد.',
             'reason.max' => 'دلیل استرداد حداکثر ۲۵۵ کاراکتر است.',
             'request_token.required' => 'فیلد یکتاسازی درخواست ارسال نشده است؛ صفحه را دوباره باز کنید.',
         ]);
 
-        $paymentStatusValue = $payment->status instanceof \BackedEnum ? $payment->status->value : (string) $payment->status;
+        $amountTomanRaw = (string) $validated['amount_toman'];
 
-        if (! in_array($paymentStatusValue, [
-            PaymentStatus::PAID->value,
-            PaymentStatus::PARTIALLY_REFUNDED->value,
-        ], true)) {
-            return back()->with('error', 'فقط برای پرداخت‌های پرداخت‌شده یا استرداد جزئی‌شده می‌توان استرداد ثبت کرد.');
-        }
-
-        $refunds = $payment->refunds()->get();
-        $reserved = 0.0;
-        $token = (string) $validated['request_token'];
-
-        foreach ($refunds as $existingRefund) {
-            $existingStatus = $existingRefund->status instanceof \BackedEnum ? $existingRefund->status->value : (string) $existingRefund->status;
-
-            if (in_array($existingStatus, [RefundStatus::PENDING->value, RefundStatus::PROCESSED->value], true)) {
-                $reserved += (float) $existingRefund->amount;
-            }
-
-            $response = is_array($existingRefund->gateway_response) ? $existingRefund->gateway_response : [];
-
-            if (($response['request_token'] ?? null) === $token) {
-                return back()->with('warning', 'این درخواست استرداد قبلاً ثبت شده بود؛ دوباره ثبت نشد.');
-            }
-        }
-
-        $refundableRial = max(0.0, (float) $payment->amount - $reserved);
-        $amountToman = (float) $validated['amount_toman'];
-        $amountRial = round($amountToman * 10, 2);
-
-        if ($amountRial > $refundableRial + 0.01) {
+        if (strlen(ltrim($amountTomanRaw, '0')) > 13 || (int) $amountTomanRaw > 100000000000) {
             throw ValidationException::withMessages([
-                'amount_toman' => 'مبلغ استرداد بیشتر از مانده قابل استرداد (' . number_format((int) floor($refundableRial / 10)) . ' تومان) است.',
+                'amount_toman' => 'مبلغ استرداد بیش از حد مجاز است.',
             ]);
         }
 
-        $staffId = auth('staff')->id();
+        $amountToman = (int) $amountTomanRaw;
+        $amountRial = $amountToman * 10;
+        $token = (string) $validated['request_token'];
+        $staffId = auth('staff')->id() !== null ? (int) auth('staff')->id() : null;
 
-        $refund = DB::transaction(function () use ($payment, $validated, $amountRial, $token, $staffId): Refund {
-            return Refund::query()->create([
-                'payment_id' => (int) $payment->id,
+        if ($amountRial <= 0) {
+            throw ValidationException::withMessages([
+                'amount_toman' => 'مبلغ استرداد باید حداقل ۱ تومان باشد.',
+            ]);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($request, $payment, $validated, $amountRial, $amountToman, $token, $staffId): array {
+            // Canonical lock order: payments -> refunds.
+            $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            // Idempotency: a duplicate submit with the same request_token returns
+            // the refund created the first time (never a second row).
+            $existing = Refund::query()->where('request_token', $token)->first();
+
+            if ($existing !== null) {
+                if ((int) $existing->payment_id === (int) $lockedPayment->id) {
+                    return ['outcome' => 'duplicate', 'refund' => $existing];
+                }
+
+                throw ValidationException::withMessages([
+                    'request_token' => 'این کلید یکتاسازی قبلاً برای درخواست دیگری استفاده شده است؛ صفحه را دوباره باز کنید.',
+                ]);
+            }
+
+            $paymentStatusValue = $this->enumValue($lockedPayment->status);
+
+            if (! in_array($paymentStatusValue, [
+                PaymentStatus::PAID->value,
+                PaymentStatus::PARTIALLY_REFUNDED->value,
+            ], true)) {
+                return ['outcome' => 'invalid_status'];
+            }
+
+            $refunds = Refund::query()
+                ->where('payment_id', $lockedPayment->id)
+                ->lockForUpdate()
+                ->get();
+
+            $reservedRial = 0;
+
+            foreach ($refunds as $existingRefund) {
+                $existingStatus = $this->enumValue($existingRefund->status);
+
+                if (in_array($existingStatus, [RefundStatus::PENDING->value, RefundStatus::PROCESSED->value], true)) {
+                    $reservedRial += (int) $existingRefund->amount;
+                }
+            }
+
+            $paymentAmountRial = (int) $lockedPayment->amount;
+            $refundableRial = max(0, $paymentAmountRial - $reservedRial);
+
+            if ($amountRial > $refundableRial) {
+                throw ValidationException::withMessages([
+                    'amount_toman' => 'مبلغ استرداد بیشتر از مانده قابل استرداد (' . number_format(intdiv($refundableRial, 10)) . ' تومان) است.',
+                ]);
+            }
+
+            $refund = Refund::query()->create([
+                'payment_id' => (int) $lockedPayment->id,
                 'amount' => $amountRial,
                 'gateway_refund_id' => $validated['gateway_refund_id'] ?? null,
                 'status' => RefundStatus::PENDING->value,
                 'reason' => $validated['reason'],
+                'request_token' => $token,
                 'processed_at' => null,
                 'gateway_response' => [
-                    'request_token' => $token,
                     'created_by_staff_user_id' => $staffId,
                     'created_via' => 'admin_panel',
                 ],
             ]);
-        });
 
-        $this->writeAuditLog(
-            $request,
-            'refund.created',
-            $refund,
-            (int) ($payment->appointment?->patient_id ?? 0) ?: null,
-            [],
-            [
-                'refund_id' => (int) $refund->id,
-                'payment_id' => (int) $payment->id,
-                'amount_toman' => $amountToman,
-                'amount_rial' => $amountRial,
-                'reason' => $refund->reason,
-                'status' => RefundStatus::PENDING->value,
-            ],
-        );
+            $patientId = (int) (Appointment::query()->whereKey($lockedPayment->appointment_id)->value('patient_id') ?? 0) ?: null;
 
-        return back()->with('success', 'درخواست استرداد به مبلغ ' . number_format((int) round($amountToman)) . ' تومان ثبت شد و در انتظار پردازش است.');
+            // Audit log written INSIDE the same transaction (atomic with the refund).
+            $this->writeAuditLog(
+                $request,
+                'refund.created',
+                $refund,
+                $patientId,
+                [],
+                [
+                    'refund_id' => (int) $refund->id,
+                    'payment_id' => (int) $lockedPayment->id,
+                    'amount_toman' => $amountToman,
+                    'amount_rial' => $amountRial,
+                    'reason' => $refund->reason,
+                    'status' => RefundStatus::PENDING->value,
+                ],
+            );
+
+            return ['outcome' => 'created', 'refund' => $refund];
+            });
+        } catch (QueryException $exception) {
+            // Concurrent duplicate submit with the same request_token: the unique
+            // index on refunds.request_token caught the race -> return cleanly.
+            $existing = Refund::query()->where('request_token', $token)->first();
+
+            if ($existing !== null && (int) $existing->payment_id === (int) $payment->id) {
+                return back()->with('warning', 'این درخواست استرداد قبلاً ثبت شده بود؛ دوباره ثبت نشد.');
+            }
+
+            throw $exception;
+        }
+
+        if (($result['outcome'] ?? '') === 'duplicate') {
+            return back()->with('warning', 'این درخواست استرداد قبلاً ثبت شده بود؛ دوباره ثبت نشد.');
+        }
+
+        if (($result['outcome'] ?? '') === 'invalid_status') {
+            return back()->with('error', 'فقط برای پرداخت‌های پرداخت‌شده یا استرداد جزئی‌شده می‌توان استرداد ثبت کرد.');
+        }
+
+        return back()->with('success', 'درخواست استرداد به مبلغ ' . number_format($amountToman) . ' تومان ثبت شد و در انتظار پردازش است.');
     }
 
     /**
      * PATCH /admin/refunds/{refund}
-     * Marks a pending refund as processed or failed and recomputes the payment status.
+     * Advances a refund through its state machine and recomputes the payment status.
+     *
+     * H-03 / H-04: locks Payment then Refund (canonical order payments -> refunds)
+     * inside ONE DB::transaction, rejects invalid transitions, recomputes totals
+     * with exact integer Rial arithmetic, and writes the audit log atomically.
+     *
+     * Existing RefundStatus values: pending -> processed | failed; processed and
+     * failed are terminal (no further transitions).
      */
     public function updateRefund(Request $request, Refund $refund): RedirectResponse
     {
@@ -471,87 +614,140 @@ class PaymentController extends Controller
             'gateway_refund_id.max' => 'کد مرجع استرداد حداکثر ۱۰۰ کاراکتر است.',
         ]);
 
-        $payment = $refund->payment;
-
-        if ($payment === null) {
-            abort(404);
-        }
-
-        $oldRefundStatus = $refund->status instanceof \BackedEnum ? $refund->status->value : (string) $refund->status;
         $newStatus = (string) $validated['status'];
-
-        if ($oldRefundStatus === $newStatus) {
-            return back()->with('warning', 'وضعیت این استرداد از قبل همین بوده است.');
-        }
-
-        $oldPaymentStatus = $payment->status instanceof \BackedEnum ? $payment->status->value : (string) $payment->status;
-        $staffId = auth('staff')->id();
         $gatewayRefundId = trim((string) ($validated['gateway_refund_id'] ?? ''));
+        $staffId = auth('staff')->id() !== null ? (int) auth('staff')->id() : null;
+        $paymentId = (int) $refund->payment_id;
+        $refundId = (int) $refund->id;
 
-        $newPaymentStatus = DB::transaction(function () use ($refund, $payment, $newStatus, $gatewayRefundId, $staffId): string {
-            $response = is_array($refund->gateway_response) ? $refund->gateway_response : [];
+        $allowedTransitions = [
+            RefundStatus::PENDING->value => [RefundStatus::PROCESSED->value, RefundStatus::FAILED->value],
+            RefundStatus::PROCESSED->value => [],
+            RefundStatus::FAILED->value => [],
+        ];
 
-            $refund->status = $newStatus;
+        $statusLabels = [
+            RefundStatus::PENDING->value => 'در انتظار پردازش',
+            RefundStatus::PROCESSED->value => 'انجام‌شده',
+            RefundStatus::FAILED->value => 'ناموفق',
+        ];
+
+        $result = DB::transaction(function () use ($request, $paymentId, $refundId, $newStatus, $gatewayRefundId, $staffId, $allowedTransitions): array {
+            // Canonical lock order: payments -> refunds.
+            $lockedPayment = Payment::query()->whereKey($paymentId)->lockForUpdate()->first();
+            $lockedRefund = Refund::query()->whereKey($refundId)->lockForUpdate()->first();
+
+            if ($lockedPayment === null || $lockedRefund === null || (int) $lockedRefund->payment_id !== (int) $lockedPayment->id) {
+                return ['outcome' => 'not_found'];
+            }
+
+            $oldRefundStatus = $this->enumValue($lockedRefund->status);
+
+            if ($oldRefundStatus === $newStatus) {
+                return ['outcome' => 'same'];
+            }
+
+            $allowedNext = $allowedTransitions[$oldRefundStatus] ?? [];
+
+            if (! in_array($newStatus, $allowedNext, true)) {
+                return ['outcome' => 'invalid_transition', 'from' => $oldRefundStatus, 'to' => $newStatus];
+            }
+
+            $oldPaymentStatus = $this->enumValue($lockedPayment->status);
+            $response = is_array($lockedRefund->gateway_response) ? $lockedRefund->gateway_response : [];
+
+            $lockedRefund->status = $newStatus;
 
             if ($gatewayRefundId !== '') {
-                $refund->gateway_refund_id = $gatewayRefundId;
+                $lockedRefund->gateway_refund_id = $gatewayRefundId;
             }
 
             if ($newStatus === RefundStatus::PROCESSED->value) {
-                $refund->processed_at = now();
+                $lockedRefund->processed_at = now();
                 $response['processed_by_staff_user_id'] = $staffId;
                 $response['processed_at'] = now()->toDateTimeString();
             } else {
-                $refund->processed_at = null;
+                $lockedRefund->processed_at = null;
                 $response['failed_by_staff_user_id'] = $staffId;
                 $response['failed_at'] = now()->toDateTimeString();
             }
 
-            $refund->gateway_response = $response;
-            $refund->save();
+            $lockedRefund->gateway_response = $response;
+            $lockedRefund->save();
 
-            $processedTotal = (float) Refund::query()
-                ->where('payment_id', $payment->id)
+            // Exact integer Rial totals (no float arithmetic).
+            $processedTotal = 0;
+            $processedRows = Refund::query()
+                ->where('payment_id', $lockedPayment->id)
                 ->where('status', RefundStatus::PROCESSED->value)
-                ->sum('amount');
+                ->get(['amount']);
 
-            if ($processedTotal >= (float) $payment->amount - 0.01) {
+            foreach ($processedRows as $row) {
+                $processedTotal += (int) $row->amount;
+            }
+
+            $paymentAmountRial = (int) $lockedPayment->amount;
+
+            if ($paymentAmountRial > 0 && $processedTotal >= $paymentAmountRial) {
                 $computed = PaymentStatus::REFUNDED->value;
-            } elseif ($processedTotal > 0.0) {
+            } elseif ($processedTotal > 0) {
                 $computed = PaymentStatus::PARTIALLY_REFUNDED->value;
             } else {
                 $computed = PaymentStatus::PAID->value;
             }
 
-            $payment->status = $computed;
-            $payment->save();
+            $lockedPayment->status = $computed;
+            $lockedPayment->save();
 
-            return $computed;
+            $action = $newStatus === RefundStatus::PROCESSED->value ? 'refund.processed' : 'refund.failed';
+            $patientId = (int) (Appointment::query()->whereKey($lockedPayment->appointment_id)->value('patient_id') ?? 0) ?: null;
+
+            $this->writeAuditLog(
+                $request,
+                $action,
+                $lockedRefund,
+                $patientId,
+                [
+                    'refund_status' => $oldRefundStatus,
+                    'payment_status' => $oldPaymentStatus,
+                ],
+                [
+                    'refund_id' => (int) $lockedRefund->id,
+                    'payment_id' => (int) $lockedPayment->id,
+                    'refund_status' => $newStatus,
+                    'payment_status' => $computed,
+                    'gateway_refund_id' => $lockedRefund->gateway_refund_id,
+                ],
+            );
+
+            return ['outcome' => 'updated', 'payment_status' => $computed];
         });
 
-        $action = $newStatus === RefundStatus::PROCESSED->value ? 'refund.processed' : 'refund.failed';
+        $outcome = (string) ($result['outcome'] ?? '');
 
-        $this->writeAuditLog(
-            $request,
-            $action,
-            $refund,
-            (int) ($payment->appointment?->patient_id ?? 0) ?: null,
-            [
-                'refund_status' => $oldRefundStatus,
-                'payment_status' => $oldPaymentStatus,
-            ],
-            [
-                'refund_id' => (int) $refund->id,
-                'payment_id' => (int) $payment->id,
-                'refund_status' => $newStatus,
-                'payment_status' => $newPaymentStatus,
-                'gateway_refund_id' => $refund->gateway_refund_id,
-            ],
-        );
+        if ($outcome === 'not_found') {
+            abort(404);
+        }
+
+        if ($outcome === 'same') {
+            return back()->with('warning', 'وضعیت این استرداد از قبل همین بوده است.');
+        }
+
+        if ($outcome === 'invalid_transition') {
+            $fromLabel = $statusLabels[(string) ($result['from'] ?? '')] ?? (string) ($result['from'] ?? '');
+            $toLabel = $statusLabels[(string) ($result['to'] ?? '')] ?? (string) ($result['to'] ?? '');
+
+            return back()->with('error', 'تغییر وضعیت استرداد از «' . $fromLabel . '» به «' . $toLabel . '» مجاز نیست؛ استردادهای انجام‌شده یا ناموفق وضعیت نهایی دارند.');
+        }
 
         $label = $newStatus === RefundStatus::PROCESSED->value ? 'انجام شد' : 'ناموفق شد';
 
         return back()->with('success', 'استرداد ' . $label . ' و وضعیت پرداخت به‌روزرسانی شد.');
+    }
+
+    private function enumValue(mixed $value): string
+    {
+        return $value instanceof \BackedEnum ? (string) $value->value : (string) $value;
     }
 
     /**

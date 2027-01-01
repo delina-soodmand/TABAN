@@ -12,6 +12,7 @@
   @if($canRecord)
     <a href="{{ route('admin.payments.create') }}" class="btn btn-taban-primary">+ ثبت پرداخت حضوری</a>
   @endif
+  <a href="{{ route('admin.exports.payments', request()->query()) }}" class="btn btn-taban-soft">خروجی اکسل (CSV)</a>
 @endsection
 
 @section('content')
@@ -79,12 +80,28 @@
         </select>
       </div>
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1" for="pay-from">از تاریخ</label>
-        <input type="text" id="pay-from" name="date_from" value="{{ $dateFrom }}" class="form-control" dir="ltr" placeholder="2026-12-01">
+        <label class="form-label small text-muted mb-1" for="pay-from">از تاریخ (شمسی)</label>
+        <input type="text"
+               id="pay-from"
+               value="{{ $dateFrom ? \App\Support\JalaliDate::toJalaliString($dateFrom, 'Y/m/d') : '' }}"
+               class="form-control"
+               data-jalali-picker
+               data-target="#pay-date-from"
+               autocomplete="off"
+               placeholder="۱۴۰۵/۱۰/۱۱">
+        <input type="hidden" id="pay-date-from" name="date_from" value="{{ $dateFrom }}">
       </div>
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1" for="pay-to">تا تاریخ</label>
-        <input type="text" id="pay-to" name="date_to" value="{{ $dateTo }}" class="form-control" dir="ltr" placeholder="2026-12-31">
+        <label class="form-label small text-muted mb-1" for="pay-to">تا تاریخ (شمسی)</label>
+        <input type="text"
+               id="pay-to"
+               value="{{ $dateTo ? \App\Support\JalaliDate::toJalaliString($dateTo, 'Y/m/d') : '' }}"
+               class="form-control"
+               data-jalali-picker
+               data-target="#pay-date-to"
+               autocomplete="off"
+               placeholder="۱۴۰۵/۱۰/۱۱">
+        <input type="hidden" id="pay-date-to" name="date_to" value="{{ $dateTo }}">
       </div>
       <div class="col-12 col-md-1 d-flex gap-2">
         <button type="submit" class="btn btn-taban-primary w-100">اعمال</button>
@@ -159,3 +176,11 @@
     @endif
   </div>
 @endsection
+
+@push('styles')
+  <link rel="stylesheet" href="{{ asset('admin/css/jalali-picker.css') }}">
+@endpush
+
+@push('scripts')
+  <script src="{{ asset('admin/js/jalali-picker.js') }}"></script>
+@endpush

@@ -54,6 +54,48 @@
       @error('national_code')
         <div class="text-danger small mt-1">{{ $message }}</div>
       @enderror
+      <div class="text-muted mt-1" style="font-size: 11.5px;">
+        برای بیماران اتباع خارجی، کد ملی اختیاری است و شماره پاسپورت ملاک خواهد بود.
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <div class="form-check mt-4 pt-2">
+        <input type="checkbox"
+               class="form-check-input @error('is_foreign') is-invalid @enderror"
+               id="is_foreign"
+               name="is_foreign"
+               value="1"
+               @checked(old('is_foreign', $patient->is_foreign ?? false))>
+        <label class="form-check-label fw-semibold" for="is_foreign">
+          اتباع خارجی (دارای شماره پاسپورت)
+        </label>
+        @error('is_foreign')
+          <div class="text-danger small mt-1">{{ $message }}</div>
+        @enderror
+        <div class="text-muted mt-1" style="font-size: 11.5px;">
+          با تیک زدن این گزینه، شماره پاسپورت الزامی و کد ملی اختیاری می‌شود.
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <label for="passport_number" class="form-label small text-muted mb-1">شماره پاسپورت (اتباع خارجی)</label>
+      <input type="text"
+             id="passport_number"
+             name="passport_number"
+             value="{{ old('passport_number', $patient->passport_number ?? '') }}"
+             class="form-control @error('passport_number') is-invalid @enderror"
+             dir="ltr"
+             maxlength="20"
+             autocomplete="off"
+             placeholder="مثلاً A1234567">
+      @error('passport_number')
+        <div class="text-danger small mt-1">{{ $message }}</div>
+      @enderror
+      <div class="text-muted mt-1" style="font-size: 11.5px;">
+        ۶ تا ۲۰ کاراکتر انگلیسی، رقم یا خط تیره؛ خودکار به حروف بزرگ تبدیل می‌شود.
+      </div>
     </div>
 
     <div class="col-12 col-md-4">
@@ -117,14 +159,31 @@
     </div>
 
     <div class="col-6 col-md-3">
-      <label for="birth_date" class="form-label small text-muted mb-1">تاریخ تولد (شمسی یا میلادی)</label>
+      @php
+        // The picker shows/accepts a Jalali date; the controllers accept either
+        // Jalali or Gregorian in birth_date, so a single field submits cleanly.
+        $birthDateValue = old('birth_date');
+
+        if ($birthDateValue === null || $birthDateValue === '') {
+          $birthDateValue = $patient->birth_date
+            ? \App\Support\JalaliDate::toJalaliString($patient->birth_date, 'Y/m/d')
+            : '';
+        } elseif (! \App\Support\JalaliDate::looksLikeJalali((string) $birthDateValue)) {
+          $birthDateParsed = \App\Support\JalaliDate::parseInput((string) $birthDateValue);
+          $birthDateValue = $birthDateParsed
+            ? \App\Support\JalaliDate::toJalaliString($birthDateParsed, 'Y/m/d')
+            : $birthDateValue;
+        }
+      @endphp
+      <label for="birth_date" class="form-label small text-muted mb-1">تاریخ تولد (شمسی)</label>
       <input type="text"
              id="birth_date"
              name="birth_date"
-             value="{{ old('birth_date', $patient->birth_date?->format('Y-m-d')) }}"
+             value="{{ $birthDateValue }}"
              class="form-control @error('birth_date') is-invalid @enderror"
-             dir="ltr"
-             placeholder="۱۳۸۰/۰۷/۰۷ یا 2001-09-29">
+             data-jalali-picker
+             autocomplete="off"
+             placeholder="۱۳۸۰/۰۷/۰۷">
       @error('birth_date')
         <div class="text-danger small mt-1">{{ $message }}</div>
       @enderror

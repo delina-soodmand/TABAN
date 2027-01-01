@@ -39,6 +39,16 @@ Route::prefix('panel')->name('patient.')->group(function (): void {
     // /panel -> /panel/dashboard (the dashboard itself requires auth:patient)
     Route::redirect('/', '/panel/dashboard')->name('home');
 
+    // ---------- Payment gateway callback (J-01: session-independent) ----------
+    // Banks redirect the browser here with only Authority/Status; the patient
+    // session may have expired (or the redirect can land in another browser /
+    // in-app webview). The payment is looked up strictly by `authority` in the
+    // DB and verified with the gateway server-side, so this route MUST stay
+    // OUTSIDE auth:patient + patient.session. Rate-limited against probing.
+    Route::get('payments/callback', [PaymentCallbackController::class, 'handle'])
+        ->middleware('throttle:30,1')
+        ->name('payments.callback');
+
     // ---------- Guests (OTP login) ----------
     Route::middleware('guest:patient')->group(function (): void {
         Route::get('login', [OtpLoginController::class, 'show'])
@@ -94,10 +104,9 @@ Route::prefix('panel')->name('patient.')->group(function (): void {
         Route::get('payments', [PaymentController::class, 'index'])
             ->name('payments.index');
 
-        Route::get('payments/callback', [PaymentCallbackController::class, 'handle'])
-            ->name('payments.callback');
-
-        Route::get('payments/{payment}/pay', [PaymentController::class, 'pay'])
+        // POST-only (CSRF-protected form): starting/continuing a gateway payment
+        // must never be triggerable by a GET link, prefetch or crawler.
+        Route::post('payments/{payment}/pay', [PaymentController::class, 'pay'])
             ->whereNumber('payment')
             ->name('payments.pay');
 

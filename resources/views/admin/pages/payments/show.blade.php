@@ -5,6 +5,7 @@
 @section('page_subtitle', 'پرداخت، وضعیت استردادها و ثبت استرداد جدید')
 
 @section('page_actions')
+  <a href="{{ route('admin.payments.receipt', $payment) }}" target="_blank" rel="noopener" class="btn btn-taban-primary">چاپ رسید</a>
   <a href="{{ route('admin.payments.index') }}" class="btn btn-taban-soft">بازگشت به فهرست پرداخت‌ها</a>
   @if($appointment)
     <a href="{{ route('admin.appointments.show', $appointment) }}" class="btn btn-taban-soft">مشاهده نوبت</a>
@@ -180,7 +181,7 @@
               <x-admin.status-badge :status="$refund->status" type="refund" />
             </div>
 
-            @if($canManageRefunds && $refundStatus !== 'processed')
+            @if($canManageRefunds && $refundStatus === 'pending')
               <form method="POST"
                     action="{{ route('admin.payments.refunds.update', $refund) }}"
                     class="d-flex flex-wrap gap-2 align-items-center mt-3">

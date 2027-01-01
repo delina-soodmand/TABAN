@@ -22,6 +22,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $first_name
  * @property string $last_name
  * @property string|null $national_code
+ * @property bool $is_foreign
+ * @property string|null $passport_number
  * @property string $phone
  * @property string|null $email
  * @property Carbon|null $birth_date
@@ -60,7 +62,8 @@ class Patient extends Authenticatable
 	protected $casts = [
 		'birth_date' => 'datetime',
 		'phone_verified_at' => 'datetime',
-		'created_by_staff_user_id' => 'int'
+		'created_by_staff_user_id' => 'int',
+		'is_foreign' => 'bool'
 	];
 
 	protected $fillable = [
@@ -68,6 +71,8 @@ class Patient extends Authenticatable
 		'first_name',
 		'last_name',
 		'national_code',
+		'is_foreign',
+		'passport_number',
 		'phone',
 		'email',
 		'birth_date',

@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $gateway_refund_id
  * @property RefundStatus $status
  * @property string|null $reason
+ * @property string|null $request_token
  * @property Carbon|null $processed_at
  * @property array|null $gateway_response
  * @property Carbon|null $created_at
@@ -35,7 +36,9 @@ class Refund extends Model
 	protected $casts = [
 		'status' => RefundStatus::class,
 		'payment_id' => 'int',
-		'amount' => 'float',
+		// Amounts are stored in integer Rials (refunds.amount decimal(14,2));
+		// decimal:0 keeps exact integer precision without float drift.
+		'amount' => 'decimal:0',
 		'processed_at' => 'datetime',
 		'gateway_response' => 'json'
 	];
@@ -46,6 +49,7 @@ class Refund extends Model
 		'gateway_refund_id',
 		'status',
 		'reason',
+		'request_token',
 		'processed_at',
 		'gateway_response'
 	];
